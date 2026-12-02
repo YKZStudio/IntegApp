@@ -4,6 +4,7 @@
 
 ## 3.2.1
 
+- Switched the official APK to a new signing certificate after the previous key was lost. Upgrading from 3.2.0 or earlier requires uninstalling the old version, which removes IntegApp's local data.
 - Redrew the launcher and default shortcut icon as a scalable rounded square.
 - GitHub releases now require English and Simplified Chinese release notes.
 

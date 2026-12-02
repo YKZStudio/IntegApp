@@ -10,7 +10,15 @@
 
 宿主最低支持 Android 8.0。可用 Android Studio 打开项目，或在项目根目录运行上面的命令。APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。应用包和脚本见[应用包格式](PACKAGE-FORMAT-ZH.md)，软件库目录见[使用指南](USER-GUIDE-ZH.md#软件库)。
 
-官方 APK 自 2.1.0 起使用同一签名证书。发布覆盖升级包时，私下保管原密钥并传入 `-PintegappSigningKeystore=/absolute/path/to/key.jks`，构建会检查密钥条目和证书指纹。省略该参数时可以使用本地调试密钥构建开发版。2.0.0 使用不同的证书。
+原签名密钥已遗失，官方 APK 自 3.2.1 起使用新签名证书。使用 3.2.0 或更早版本的用户需先卸载旧版，再安装 3.2.1。卸载会清除 IntegApp 的本地数据。
+
+构建官方 APK 时，使用包含 `integapp-release` 条目的私有 PKCS #12 密钥库，在环境中安全设置 `INTEGAPP_SIGNING_PASSWORD`，然后运行以下命令。
+
+```sh
+./gradlew :app:assembleDebug -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
+```
+
+构建会检查签名条目和证书指纹。请为后续发布妥善备份密钥库和密码。省略密钥库参数时，构建使用本机的 Android 调试密钥。
 
 ## 发布发行版
 

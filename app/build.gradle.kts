@@ -7,18 +7,23 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
-val distributionCertificate = "1d5572b8aecec1a39aaa252dbfe0829ecadc40975ca5c4c96234cd39859852a0"
+val distributionCertificate = "1d4dc634e31e48f586628623f2cbbb39f349317506b63169f174371f9b610453"
+val distributionKeyAlias = "integapp-release"
+val distributionPassword = providers.environmentVariable("INTEGAPP_SIGNING_PASSWORD")
 val distributionKeystore = providers.gradleProperty("integappSigningKeystore").orNull?.let { path ->
     val keyFile = rootProject.file(path)
     check(keyFile.isFile) { "IntegApp signing keystore does not exist." }
-    val keystore = KeyStore.getInstance(keyFile, "android".toCharArray())
-    val certificate = checkNotNull(keystore.getCertificate("androiddebugkey")) {
+    val password = checkNotNull(distributionPassword.orNull) {
+        "Set INTEGAPP_SIGNING_PASSWORD to unlock the IntegApp signing keystore."
+    }
+    val keystore = KeyStore.getInstance(keyFile, password.toCharArray())
+    val certificate = checkNotNull(keystore.getCertificate(distributionKeyAlias)) {
         "IntegApp signing certificate is missing."
     }
     val fingerprint = MessageDigest.getInstance("SHA-256")
         .digest(certificate.encoded).joinToString("") { "%02x".format(it) }
-    check(fingerprint == distributionCertificate && keystore.isKeyEntry("androiddebugkey")) {
-        "IntegApp signing key does not match the APK distributed since 2.1.0."
+    check(fingerprint == distributionCertificate && keystore.isKeyEntry(distributionKeyAlias)) {
+        "IntegApp signing key does not match the official certificate used starting with 3.2.1."
     }
     keyFile
 }
@@ -38,9 +43,10 @@ android {
     if (distributionKeystore != null) {
         signingConfigs.getByName("debug").apply {
             storeFile = distributionKeystore
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            storeType = "PKCS12"
+            storePassword = distributionPassword.get()
+            keyAlias = distributionKeyAlias
+            keyPassword = distributionPassword.get()
         }
     }
 

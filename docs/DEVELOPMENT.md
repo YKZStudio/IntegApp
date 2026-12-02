@@ -12,7 +12,15 @@ Use JDK 17 and Android SDK Platform 36. Open the project in Android Studio or ru
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
 
-Official APKs since 2.1.0 use the same certificate. To build a compatible update, keep the original keystore private and pass `-PintegappSigningKeystore=/absolute/path/to/key.jks`. The build verifies the signing entry and certificate fingerprint. Without that argument, use your local Android debug keystore for development builds. Version 2.0.0 has a different certificate.
+Official APKs from 3.2.1 onward use a new signing certificate because the previous signing key was lost. Android requires users of 3.2.0 or earlier to uninstall the old version before installing 3.2.1. Uninstalling removes IntegApp's local data.
+
+For an official build, use the private PKCS #12 keystore with the `integapp-release` entry. Set `INTEGAPP_SIGNING_PASSWORD` securely in the environment, then build with:
+
+```sh
+./gradlew :app:assembleDebug -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
+```
+
+The build checks the signing entry and certificate fingerprint. Keep the keystore and its password in secure backups for future releases. A build without the keystore argument uses your local Android debug key.
 
 ## Publish a release
 
