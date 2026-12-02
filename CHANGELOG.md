@@ -1,13 +1,20 @@
-# 变更记录
+# Changelog
+
+[简体中文](CHANGELOG-ZH.md)
+
+## 3.2.0
+
+- Removed layout-specific file size, widget count, text length, and label length limits. Long layouts render native widgets as they enter the viewport.
+- Shortened the README and added download and repository badges. Documentation defaults to English, with matching Simplified Chinese files ending in `-ZH`.
 
 ## 3.1.0
 
-- 集成应用底部增加紧凑命令终端、语法高亮、命令历史和 Maple Mono 字体。
-- 支持脚本/组件检查、运行已声明脚本，以及查看或修改暂停中的变量。
-- 应用可以通过 `debuggable: false` 声明拒绝调试和模块修改。
-- 模块可定制宿主与集成应用界面，设置中新增「关于 IntegApp」。
-- 主题色「海蓝」改为「海滨蓝」，移除辅助显示设备预览。
+- Added a compact in-app console with syntax highlighting, command history, and Maple Mono.
+- Added commands to inspect scripts and widgets, run declared scripts, and read or change paused variables.
+- Added the `debuggable: false` package policy for debugging and app-targeted modules.
+- Added modules for host and integrated app customization, and an About panel in Settings.
+- Renamed the blue preset to Coastal Blue and removed simulated secondary displays.
 
 ## 3.0.0
 
-- 增加底部逐步调试、绘图和触摸诊断，以及带会话令牌的局域网调试。
+- Added in-app script stepping, drawing and touch diagnostics, and LAN debugging with a session token.

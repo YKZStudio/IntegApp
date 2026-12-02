@@ -98,18 +98,16 @@ internal fun parseModule(source: String): ModuleDefinition = try {
         require(packageId.matches(target))
         val version = item.textField("version", 40)
         val labels = if (item.has("labels")) item.getJSONObject("labels") else JSONObject()
-        require(labels.length() <= 120)
         val byIndex = labels.keys().asSequence().associate { key ->
             val number = key.toIntOrNull()
-            require(number in 1..120 && number.toString() == key)
-            checkNotNull(number) to labels.textField(key, 240)
+            require(number != null && number > 0 && number.toString() == key)
+            number to labels.textField(key, 240)
         }
         val hidden = if (item.has("hideWidgets")) item.getJSONArray("hideWidgets") else JSONArray()
-        require(hidden.length() <= 120)
         val hiddenIndexes = List(hidden.length()) { i ->
             val number = hidden.opt(i) as? Int
-            require(number in 1..120)
-            checkNotNull(number)
+            require(number != null && number > 0)
+            number
         }.toSet()
         AppModulePatch(target, version, item.textField("title", 48, true).ifEmpty { null }, byIndex, hiddenIndexes)
     }

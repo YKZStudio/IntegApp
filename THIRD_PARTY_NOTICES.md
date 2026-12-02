@@ -1,3 +1,5 @@
-# 第三方声明
+# Third-party notices
 
-控制台内置 [Maple Mono](https://github.com/subframe7536/maple-font) v7.9 的 Regular TTF。字体版权归 The Maple Mono Project Authors 所有，按 [SIL Open Font License 1.1](app/src/main/assets/notices/maple_mono_ofl.txt) 分发。许可证全文随 APK 一同打包。
+[简体中文](THIRD_PARTY_NOTICES-ZH.md)
+
+The console bundles the Regular TTF from [Maple Mono](https://github.com/subframe7536/maple-font) v7.9. Copyright belongs to The Maple Mono Project Authors. The APK includes the full [SIL Open Font License 1.1](app/src/main/assets/notices/maple_mono_ofl.txt).

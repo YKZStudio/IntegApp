@@ -1,0 +1,57 @@
+# 开发文档
+
+[English](DEVELOPMENT.md)
+
+使用 JDK 17 和 Android SDK 36 构建：
+
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+宿主最低支持 Android 8.0。可用 Android Studio 打开项目，或在项目根目录运行上面的命令。APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。应用包和脚本见[应用包格式](PACKAGE-FORMAT-ZH.md)，软件库目录见[使用指南](USER-GUIDE-ZH.md#软件库)。
+
+官方 APK 自 2.1.0 起使用同一签名证书。发布覆盖升级包时，私下保管原密钥并传入 `-PintegappSigningKeystore=/absolute/path/to/key.jks`，构建会检查密钥条目和证书指纹。省略该参数时可以使用本地调试密钥构建开发版。2.0.0 使用不同的证书。
+
+## Android 12 模拟器
+
+用 Android SDK 命令行工具创建 AOSP Android 12（API 31，x86_64）虚拟设备。
+
+```sh
+sdkmanager "emulator" "platform-tools" "system-images;android-31;default;x86_64"
+avdmanager create avd -n IntegAndroid12 -k "system-images;android-31;default;x86_64"
+emulator -avd IntegAndroid12
+```
+
+## 模块应用
+
+模块是 UTF-8 JSON 文件。文档上限为 64 KiB。导入后默认停用，设置页会显示目标。多模块启用时，后导入的模块覆盖同一标题或文字，隐藏规则叠加。停用或移除模块即可恢复。模块改变的是宿主绘制结果，原安装包及其权限保持原样。
+
+```json
+{
+  "format": 1,
+  "id": "com.example.workspace-style",
+  "name": "Workspace styling",
+  "host": {
+    "homeTitle": "工作台",
+    "hideCatalog": true
+  },
+  "apps": [
+    {
+      "id": "com.example.notes",
+      "version": "1.0.0",
+      "title": "工作笔记",
+      "labels": { "1": "最近使用的笔记" },
+      "hideWidgets": [3]
+    }
+  ]
+}
+```
+
+`host` 和 `apps` 至少有一个。应用规则匹配包 ID 和完整版本号，组件编号从 1 开始，对应原始布局顺序。只有由 IntegApp 承载且允许调试的包可以应用这些规则。模块可修改宿主首页标题和软件库入口，可添加集成应用标题、更改组件标签或隐藏组件。
+
+## 主要实现
+
+- `Packages.kt` 校验与安装应用包，并保管清单和数据。
+- `NativeLayout.kt` 和 `RunnerActivity.kt` 解析布局并渲染原生组件。
+- `ScriptDebugger.kt` 管理脚本执行暂停状态和输入变量。
+- `LanDebugServer.kt` 负责局域网传输，命令仍由当前应用的调试策略和控制台处理。

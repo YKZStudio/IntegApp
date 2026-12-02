@@ -1,0 +1,54 @@
+# User guide
+
+[简体中文](USER-GUIDE-ZH.md)
+
+## Install and open integrated apps
+
+1. Install IntegApp on Android 8.0 or later from the [latest release](https://github.com/YKZStudio/IntegApp/releases/latest).
+2. In **Apps**, choose **Import app package** and select a local `.integapp` file.
+3. Review the package version, permissions, license, download size, and any installation options. Accept the license when the package includes one, then confirm. IntegApp verifies the size and SHA-256 of every selected download before completing the installation. If installation fails, temporary files are cleaned up.
+4. Search the list of integrated apps by name or package ID. Tap a card to open the app and use Android Back to leave it. Tap the gear to manage permissions or add a home-screen shortcut. Uninstallation removes the app's local data and disables its shortcuts.
+
+## File access and system services
+
+- New permissions are off by default and can be set per app. File actions open Android's document picker. The user chooses which UTF-8 text file to read or where to save it. Reading and writing are granted separately. Each document is limited to 8,192 characters.
+- Camera preview uses the system camera. Notifications use Android's permission for IntegApp and a separate notification channel per integrated app.
+- Shizuku and Dhizuku must already be installed and running. In **Settings → System services**, check their status and grant access to IntegApp. An integrated app also needs its own grant. `shizuku.info` reads the service API version and UID, while `dhizuku.info` reads the service API version and device owner package.
+- On a rooted device, turn on **Root** under **System services**. The device's root manager handles the authorization for IntegApp. The integrated app must declare and receive the `root` permission before `root.info` can read the root UID. Turning off the host setting prevents subsequent calls.
+
+## Software Library
+
+Choose **Software Library → Import catalog** and select a local JSON file or enter an HTTPS link. Catalogs merge by app ID, with the latest imported entry winning. Search by name, package ID, or description, and filter by installable or installed apps. **Review and install** downloads and checks the app package, then shows its license and options. Optional assets download after confirmation.
+
+```json
+{
+  "format": 1,
+  "apps": [
+    {
+      "id": "com.example.notes",
+      "name": "Notes",
+      "version": "1.0.0",
+      "description": "A local notes example",
+      "url": "https://example.com/notes.integapp"
+    }
+  ]
+}
+```
+
+Replace the example URL with your app package's HTTPS address. The `description` and `sha256` fields are optional. Provide a 64-digit hexadecimal SHA-256 to verify the package in addition to its app ID and version. Catalogs are limited to 512 KiB and the library keeps up to 200 imported entries. HTTPS redirects are supported.
+
+## Language and appearance
+
+The app follows the device language by default. Settings lets you select English, Simplified Chinese, or follow the device. Other languages use the English UI. Package names, text, and license agreements come from each app author.
+
+Choose system, light, or dark appearance. You can select a preset accent, pick a color from the spectrum, or enter a hex value such as `#123456`. Android 12 and later also support system dynamic colors.
+
+## Developer tools and logs
+
+Tap the version at the bottom of Settings seven times to reveal the Developer tab. Drawing diagnostics include touch indicators, pointer location, redraw indicators, layout bounds, and animation scales. Dynamic debugging opens an English console inside integrated apps. See the [debugging guide](DEBUGGING.md).
+
+Log entries are selectable plain text, newest first. Scroll horizontally to read long lines. Filter by source, app, event category, or search term. Export saves the filtered results and clearing logs asks for confirmation. Up to 120 installation events and 250 debug events are retained. Events are recorded in English. Existing logs and package-supplied strings keep their original language. User input, document paths, notification bodies, and service return values are excluded from logs.
+
+## Modules
+
+In **Settings → Modules**, import a module JSON, review its targets, and enable it. Modules can customize the IntegApp home title and catalog entry, and amend text and visibility for specific versions of eligible integrated apps. See the [module format](DEVELOPMENT.md#modules).

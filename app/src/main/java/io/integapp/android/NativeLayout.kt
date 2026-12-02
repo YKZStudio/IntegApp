@@ -1,8 +1,11 @@
 package io.integapp.android
 
+import android.util.JsonReader
+import android.util.JsonToken
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 internal const val INPUT_LIMIT = 8192
 
@@ -41,58 +44,51 @@ internal class NativeLayout private constructor(
 ) {
     companion object {
         fun load(file: File, permissions: Set<Capability>, assets: File = checkNotNull(file.parentFile)): NativeLayout {
-            if (!file.isFile || file.length() !in 1..65536) {
-                throw PackageError(message(R.string.error_layout_file))
-            }
+            if (!file.isFile) throw PackageError(message(R.string.error_layout_file))
             try {
-                val layout = JSONObject(file.readText(Charsets.UTF_8))
-                val array = layout.getJSONArray("widgets")
-                if (array.length() !in 1..120) throw PackageError(message(R.string.error_layout_count))
-                val nodes = (0 until array.length()).map { index ->
-                    val item = array.getJSONObject(index)
-                    when (val type = item.layoutText("type", 32)) {
-                        "heading", "text" -> NativeWidget.Text(item.layoutText("text", 400), type == "heading")
-                        "image" -> {
-                            val path = item.layoutText("path", 190)
-                            if (!validPackagePath(path)) throw PackageError(message(R.string.error_layout_picture))
-                            NativeWidget.Picture(path, item.layoutText("label", 100))
-                        }
-                        "input" -> {
-                            val id = item.layoutText("id", 40)
-                            val lines = if (item.has("lines")) item.opt("lines") as? Int else 1
-                            if (!fieldId.matches(id) || lines == null || lines !in 1..6) throw PackageError(message(R.string.error_layout_input))
-                            NativeWidget.Input(id, item.layoutText("label", 60), lines,
-                                item.optionalText("storageKey", 80))
-                        }
-                        "button" -> {
-                            val operation = item.layoutText("action", 48)
-                            val action = NativeAction.entries.find { it.wire == operation }
-                                ?: throw PackageError(message(R.string.error_layout_action))
-                            if (action.permission != null && action.permission !in permissions) {
-                                throw PackageError(message(R.string.error_layout_permissions))
+                val nodes = mutableListOf<NativeWidget>()
+                var scriptsPath: String? = null
+                var widgetArraySeen = false
+                JsonReader(file.reader(Charsets.UTF_8)).use { reader ->
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        when (reader.nextName()) {
+                            "widgets" -> {
+                                if (widgetArraySeen) throw PackageError(message(R.string.error_layout_widget_array))
+                                widgetArraySeen = true
+                                reader.beginArray()
+                                while (reader.hasNext()) nodes.add(reader.readWidget(permissions))
+                                reader.endArray()
                             }
-                            NativeWidget.Button(item.layoutText("label", 60), action,
-                                if (action.needsField) item.layoutText("target", 40) else null,
-                                if (action == NativeAction.Notify) item.layoutText("text", 240) else null,
-                                if (action == NativeAction.Script) item.layoutText("script", 80) else null)
+                            "scripts" -> scriptsPath = reader.readLayoutText("scripts", 200)
+                            else -> reader.skipValue()
                         }
-                        else -> throw PackageError(message(R.string.error_layout_widget))
+                    }
+                    reader.endObject()
+                    if (!widgetArraySeen || reader.peek() != JsonToken.END_DOCUMENT) {
+                        throw PackageError(message(R.string.error_layout_widget_array))
                     }
                 }
-                if (nodes.count { it is NativeWidget.Picture } > 8) throw PackageError(message(R.string.error_layout_picture_count))
-                val inputs = nodes.filterIsInstance<NativeWidget.Input>()
-                val fields = inputs.associateBy { it.id }
-                if (inputs.size > 8 || inputs.size != fields.size) throw PackageError(message(R.string.error_layout_input_count))
-                val scripts = layout.optionalText("scripts", 200)?.let { loadScripts(assets, it, fields.keys) }.orEmpty()
+
+                val fields = buildMap {
+                    nodes.filterIsInstance<NativeWidget.Input>().forEach { field ->
+                        if (put(field.id, field) != null) throw PackageError(message(R.string.error_layout_input_count))
+                    }
+                }
+                val scripts = scriptsPath?.let { loadScripts(assets, it, fields.keys) }.orEmpty()
                 nodes.filterIsInstance<NativeWidget.Button>().forEach { button ->
                     if (button.script != null && button.script !in scripts) throw PackageError(message(R.string.error_layout_missing_script))
                     if (button.target != null && button.target !in fields) throw PackageError(message(R.string.error_layout_missing_input))
-                    if (button.action in setOf(NativeAction.Save, NativeAction.Restore) &&
+                    if ((button.action == NativeAction.Save || button.action == NativeAction.Restore) &&
                         fields[button.target]?.key == null
                     ) throw PackageError(message(R.string.error_layout_storage_key))
                 }
                 return NativeLayout(nodes, fields, scripts)
             } catch (_: JSONException) {
+                throw PackageError(message(R.string.error_layout_widget_array))
+            } catch (_: IOException) {
+                throw PackageError(message(R.string.error_layout_widget_array))
+            } catch (_: IllegalStateException) {
                 throw PackageError(message(R.string.error_layout_widget_array))
             }
         }
@@ -100,14 +96,69 @@ internal class NativeLayout private constructor(
 }
 
 private val fieldId = Regex("[a-zA-Z][a-zA-Z0-9_]{0,39}")
+private val widgetStringFields = setOf("type", "text", "path", "label", "id", "storageKey", "action", "target", "script")
 
-private fun JSONObject.optionalText(key: String, max: Int): String? =
-    if (has(key)) layoutText(key, max) else null
+private fun JsonReader.readWidget(permissions: Set<Capability>): NativeWidget {
+    val values = JSONObject()
+    beginObject()
+    while (hasNext()) {
+        val key = nextName()
+        val type = peek()
+        when {
+            key in widgetStringFields && type == JsonToken.STRING -> values.put(key, nextString())
+            key == "lines" && type == JsonToken.NUMBER -> values.put(key, nextString().toIntOrNull() ?: JSONObject.NULL)
+            key in widgetStringFields || key == "lines" -> {
+                skipValue()
+                values.put(key, JSONObject.NULL)
+            }
+            else -> skipValue()
+        }
+    }
+    endObject()
 
-private fun JSONObject.layoutText(key: String, max: Int): String {
-    val value = opt(key) as? String
-    if (value.isNullOrBlank() || value.length > max || value.any { it.isISOControl() || it in '\u202A'..'\u202E' || it in '\u2066'..'\u2069' }) {
+    return when (val type = values.layoutText("type", 32)) {
+        "heading", "text" -> NativeWidget.Text(values.layoutText("text"), type == "heading")
+        "image" -> {
+            val path = values.layoutText("path", 190)
+            if (!validPackagePath(path)) throw PackageError(message(R.string.error_layout_picture))
+            NativeWidget.Picture(path, values.layoutText("label"))
+        }
+        "input" -> {
+            val id = values.layoutText("id", 40)
+            val lines = if (values.has("lines")) values.opt("lines") as? Int else 1
+            if (!fieldId.matches(id) || lines == null || lines < 1) {
+                throw PackageError(message(R.string.error_layout_input))
+            }
+            NativeWidget.Input(id, values.layoutText("label"), lines,
+                if (values.has("storageKey")) values.layoutText("storageKey", 80) else null)
+        }
+        "button" -> {
+            val operation = values.layoutText("action", 48)
+            val action = NativeAction.entries.find { it.wire == operation }
+                ?: throw PackageError(message(R.string.error_layout_action))
+            if (action.permission != null && action.permission !in permissions) {
+                throw PackageError(message(R.string.error_layout_permissions))
+            }
+            NativeWidget.Button(values.layoutText("label"), action,
+                if (action.needsField) values.layoutText("target", 40) else null,
+                if (action == NativeAction.Notify) values.layoutText("text", 240) else null,
+                if (action == NativeAction.Script) values.layoutText("script", 80) else null)
+        }
+        else -> throw PackageError(message(R.string.error_layout_widget))
+    }
+}
+
+private fun JsonReader.readLayoutText(key: String, max: Int): String {
+    if (peek() != JsonToken.STRING) throw PackageError(message(R.string.error_layout_field, key))
+    return nextString().checkedLayoutText(key, max)
+}
+
+private fun JSONObject.layoutText(key: String, max: Int = Int.MAX_VALUE): String =
+    (opt(key) as? String).checkedLayoutText(key, max)
+
+private fun String?.checkedLayoutText(key: String, max: Int): String {
+    if (isNullOrBlank() || length > max || any { it.isISOControl() || it in '\u202A'..'\u202E' || it in '\u2066'..'\u2069' }) {
         throw PackageError(message(R.string.error_layout_field, key))
     }
-    return value.trim()
+    return trim()
 }

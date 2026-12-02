@@ -41,11 +41,11 @@ SEGMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 APP_ID = re.compile(r"[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+")
 
 
-def text(record, key, limit, optional=False):
+def text(record, key, limit=None, optional=False):
     value = record.get(key, "" if optional else None)
     if not isinstance(value, str):
         raise ValueError(f"invalid {key}")
-    if (not optional and not value.strip()) or len(value.encode("utf-16-le")) // 2 > limit:
+    if (not optional and not value.strip()) or (limit is not None and len(value.encode("utf-16-le")) // 2 > limit):
         raise ValueError(f"invalid {key}")
     if any(ord(c) < 32 or 127 <= ord(c) <= 159 or c in "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069" for c in value):
         raise ValueError(f"invalid {key}")
@@ -183,37 +183,33 @@ def validate_scripts(path, fields):
 
 
 def validate_layout(path, permissions, entries):
-    if not 1 <= path.stat().st_size <= 65536:
-        raise ValueError("layout must be at most 64 KiB")
     layout = json.loads(path.read_text(encoding="utf-8"))
     widgets = layout.get("widgets") if isinstance(layout, dict) else None
-    if not isinstance(widgets, list) or not 1 <= len(widgets) <= 120:
-        raise ValueError("layout must contain between 1 and 120 widgets")
+    if not isinstance(widgets, list):
+        raise ValueError("layout must contain a widgets array")
     if not all(isinstance(widget, dict) for widget in widgets):
         raise ValueError("each widget must be an object")
     fields = {}
-    image_count = 0
     for widget in widgets:
         kind = text(widget, "type", 32)
         if kind not in ("heading", "text", "input", "button", "image"):
             raise ValueError("unknown widget type")
         if kind in {"heading", "text"}:
-            text(widget, "text", 400)
+            text(widget, "text")
         if kind == "image":
-            image_count += 1
-            if image_count > 8 or not valid_path(text(widget, "path", 190), 190):
-                raise ValueError("invalid image path or too many images")
-            text(widget, "label", 100)
+            if not valid_path(text(widget, "path", 190), 190):
+                raise ValueError("invalid image path")
+            text(widget, "label")
         if kind == "input":
-            text(widget, "label", 60)
+            text(widget, "label")
             if "storageKey" in widget:
                 text(widget, "storageKey", 80)
             key = text(widget, "id", 40)
             if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,39}", key) or key in fields:
                 raise ValueError("invalid or duplicate input ID")
             lines = widget.get("lines", 1)
-            if type(lines) is not int or not 1 <= lines <= 6 or len(fields) >= 8:
-                raise ValueError("invalid input lines or too many fields")
+            if type(lines) is not int or not 1 <= lines <= 2_147_483_647:
+                raise ValueError("invalid input lines")
             fields[key] = widget
     script_path = text(layout, "scripts", 200, optional=True)
     scripts = validate_scripts(entries[script_path], fields) if script_path in entries else {}
@@ -222,7 +218,7 @@ def validate_layout(path, permissions, entries):
     for widget in widgets:
         if text(widget, "type", 32) != "button":
             continue
-        text(widget, "label", 60)
+        text(widget, "label")
         action = text(widget, "action", 48)
         if action == "notifications.show":
             text(widget, "text", 240)

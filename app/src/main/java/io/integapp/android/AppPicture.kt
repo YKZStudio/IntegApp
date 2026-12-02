@@ -3,7 +3,9 @@ package io.integapp.android
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +36,9 @@ internal fun AppPicture(store: IntegStore, app: MiniApp, picture: NativeWidget.P
         }
     }
     val pictureResult = decoded
-    if (pictureResult != null) {
+    if (pictureResult == null) {
+        Spacer(Modifier.height(56.dp))
+    } else {
         val bitmap = pictureResult.bitmap
         if (bitmap == null) Text(stringResource(R.string.picture_unavailable, picture.label))
         else Image(bitmap.asImageBitmap(), picture.label, Modifier.fillMaxWidth().heightIn(max = 420.dp))

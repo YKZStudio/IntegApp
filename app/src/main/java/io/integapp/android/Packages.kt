@@ -337,10 +337,12 @@ class IntegStore private constructor(context: Context) {
     }
 
     @Synchronized
-    internal fun readScriptData(app: MiniApp): String {
+    internal fun storageSnapshot(app: MiniApp): JSONObject {
         check(isCurrent(app))
-        return readObject(File(app.directory, "storage.json")).toString()
+        return readObject(File(app.directory, "storage.json"))
     }
+
+    internal fun readScriptData(app: MiniApp): String = storageSnapshot(app).toString()
 
     @Synchronized
     internal fun commitScriptData(app: MiniApp, original: String, updated: JSONObject) {

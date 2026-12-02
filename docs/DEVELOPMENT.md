@@ -1,18 +1,32 @@
-# 开发文档
+# Development
 
-使用 JDK 17 和 Android SDK 36 构建：
+[简体中文](DEVELOPMENT-ZH.md)
+
+## Build and sign
+
+Use JDK 17 and Android SDK Platform 36. Open the project in Android Studio or run from the repository root.
 
 ```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
-宿主最低支持 Android 8.0。应用包、集成脚本和软件库格式见 [README](../README.md)。用 `tools/pack.py` 从本地目录打包集成应用。
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
 
-发行版签名密钥保存在发布者的设备上。构建可使用本地调试密钥。发布覆盖升级包时，使用原密钥并传入 `-PintegappSigningKeystore=/absolute/path/to/key.jks`。
+Official APKs since 2.1.0 use the same certificate. To build a compatible update, keep the original keystore private and pass `-PintegappSigningKeystore=/absolute/path/to/key.jks`. The build verifies the signing entry and certificate fingerprint. Without that argument, use your local Android debug keystore for development builds. Version 2.0.0 has a different certificate.
 
-## 模块应用
+## Android 12 emulator
 
-模块是 UTF-8 JSON 文件。文档上限为 64 KiB。导入后默认停用，设置页会显示目标。多模块启用时，后导入的模块覆盖同一标题或文字，隐藏规则叠加。停用或移除模块即可恢复。模块改变的是宿主绘制结果，原安装包及其权限保持原样。
+Use the Android SDK command-line tools to create an AOSP Android 12 (API 31, x86_64) virtual device.
+
+```sh
+sdkmanager "emulator" "platform-tools" "system-images;android-31;default;x86_64"
+avdmanager create avd -n IntegAndroid12 -k "system-images;android-31;default;x86_64"
+emulator -avd IntegAndroid12
+```
+
+## Modules
+
+A module is a UTF-8 JSON file up to 64 KiB. Imported modules are initially disabled. Settings lists their targets. When multiple modules are active, the most recently imported module takes precedence for conflicting titles or labels, and widget hiding rules combine. Disable or remove a module to revert its presentation changes. Rules apply to what IntegApp displays and leave the package and its grants intact.
 
 ```json
 {
@@ -20,26 +34,26 @@
   "id": "com.example.workspace-style",
   "name": "Workspace styling",
   "host": {
-    "homeTitle": "工作台",
+    "homeTitle": "Workspace",
     "hideCatalog": true
   },
   "apps": [
     {
       "id": "com.example.notes",
       "version": "1.0.0",
-      "title": "工作笔记",
-      "labels": { "1": "最近使用的笔记" },
+      "title": "Work notes",
+      "labels": { "1": "Recent notes" },
       "hideWidgets": [3]
     }
   ]
 }
 ```
 
-`host` 和 `apps` 至少有一个。应用规则匹配包 ID 和完整版本号，组件编号从 1 开始，对应原始布局顺序。只有由 IntegApp 承载且允许调试的包可以应用这些规则。模块可修改宿主首页标题和软件库入口，可添加集成应用标题、更改组件标签或隐藏组件。
+Provide at least one of `host` or `apps`. App rules match the package ID and full version. Widget numbers are one-based and refer to original layout order. App rules apply only to integrated apps that allow debugging. Host rules can change the home title and catalog entry. App rules can add a title, change labels, or hide widgets.
 
-## 主要实现
+## Source map
 
-- `Packages.kt` 校验与安装应用包，并保管清单和数据。
-- `NativeLayout.kt` 和 `RunnerActivity.kt` 解析布局并渲染原生组件。
-- `ScriptDebugger.kt` 管理脚本执行暂停状态和输入变量。
-- `LanDebugServer.kt` 负责局域网传输，命令仍由当前应用的调试策略和控制台处理。
+- `Packages.kt` validates and installs packages and manages manifests and app data.
+- `NativeLayout.kt` streams layout JSON and validates widget references. `RunnerActivity.kt` renders native widgets in a lazy list.
+- `ScriptDebugger.kt` handles paused execution and script variables.
+- `LanDebugServer.kt` handles the LAN transport. The current app's console and debugging policy govern requests.

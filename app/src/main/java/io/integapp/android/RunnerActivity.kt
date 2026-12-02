@@ -10,24 +10,24 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.util.AtomicFile
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -39,12 +39,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -56,16 +58,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.charset.CharacterCodingException
+import java.util.UUID
 
 class RunnerActivity : LocalizedActivity() {
     private val host by lazy { HostState.get(this) }
     private val store by lazy { IntegStore.get(this) }
     private val app by lazy { intent.getStringExtra(EXTRA_INSTANCE)?.let(store::find) }
     private var layout by mutableStateOf<NativeLayout?>(null)
-    private var fields by mutableStateOf<Map<String, String>>(emptyMap())
+    private val fields = mutableStateMapOf<String, String>()
+    private val drafts = mutableMapOf<String, String>()
+    private var draftId: String? = null
+    private fun draftFile(id: String) = AtomicFile(File(cacheDir, "runner-drafts/$id.json"))
     private var pending by mutableStateOf<Pending?>(null)
     private var activeWidget by mutableIntStateOf(-1)
     private var status by mutableStateOf<String?>(null)
@@ -104,6 +112,9 @@ class RunnerActivity : LocalizedActivity() {
         activeWidget = savedInstanceState?.getInt("widget", -1) ?: -1
         val restoredAction = NativeAction.entries.find { it.name == savedInstanceState?.getString("pending") }
         if (restoredAction != null) pending = Pending(restoredAction, savedInstanceState?.getString("target"))
+        draftId = savedInstanceState?.getString("draftId")?.takeIf { id ->
+            runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
+        }
         loadLayout(savedInstanceState?.getBundle("fields"))
         setContent {
             IntegTheme(host, allowDiagnostics = app?.debuggable == true) {
@@ -119,56 +130,70 @@ class RunnerActivity : LocalizedActivity() {
                 }
                 ContentPage { modifier ->
                     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            Column(
-                                Modifier.fillMaxSize().layoutOutline(guides = true).verticalScroll(rememberScrollState()),
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            val content = layout
+                            val hidden = patch?.hidden.orEmpty()
+                            val widgets = content?.widgets.orEmpty()
+                            val visibleIndices = remember(content, hidden) {
+                                if (hidden.isEmpty()) null else widgets.indices.filterNot { it + 1 in hidden }
+                            }
+                            val alpha by animateFloatAsState(
+                                targetValue = if (content != null) 1f else 0f,
+                                animationSpec = tween(120.scaled(tools.animatorScale)),
+                                label = "Integrated app"
+                            )
+                            // Keep tall editors scrollable inside the viewport, even with a very large lines value.
+                            val inputHeight = maxHeight.coerceAtLeast(56.dp)
+                            val visibleInputLines = (inputHeight / 28.dp).toInt().coerceAtLeast(1)
+                            LazyColumn(
+                                Modifier.fillMaxSize().layoutOutline(guides = true),
                                 verticalArrangement = Arrangement.spacedBy(13.dp)
                             ) {
-                                patch?.title?.let { Text(it, style = MaterialTheme.typography.headlineMedium) }
-                                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                if (activeWidget < 0) status?.let { OperationStatus(it) }
-                                val reveal = remember { MutableTransitionState(false) }
-                                reveal.targetState = layout != null
-                                AnimatedVisibility(
-                                    visibleState = reveal,
-                                    enter = fadeIn(tween(120.scaled(LocalDeveloperTools.current.animatorScale))),
-                                    label = "Integrated app"
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                                        layout?.widgets.orEmpty().forEachIndexed { index, original ->
-                                            if (index + 1 in patch?.hidden.orEmpty()) return@forEachIndexed
-                                            val widget = original.withModuleLabel(patch?.labels?.get(index + 1))
-                                            Box(Modifier.layoutOutline()) {
-                                                when (widget) {
-                                                    is NativeWidget.Text -> Text(widget.value, style = if (widget.heading) {
-                                                        MaterialTheme.typography.headlineMedium
-                                                    } else MaterialTheme.typography.bodyLarge)
-                                                    is NativeWidget.Picture -> app?.let { AppPicture(store, it, widget) }
-                                                    is NativeWidget.Input -> OutlinedTextField(
-                                                        value = fields[widget.id].orEmpty(),
-                                                        onValueChange = { value -> setValue(widget.id, value.take(INPUT_LIMIT)) },
-                                                        readOnly = busy,
-                                                        label = { Text(widget.label) },
-                                                        singleLine = widget.lines == 1,
-                                                        minLines = widget.lines,
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    )
-                                                    is NativeWidget.Button -> Button(
-                                                        onClick = {
-                                                            activeWidget = index
-                                                            run(widget)
-                                                        },
-                                                        shapes = ButtonDefaults.shapes(),
-                                                        enabled = !busy && pending == null
-                                                    ) { Text(widget.label) }
-                                                }
+                                patch?.title?.let { title ->
+                                    item("title") { Text(title, style = MaterialTheme.typography.headlineMedium) }
+                                }
+                                if (busy) item("progress") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                                if (activeWidget < 0) status?.let { text ->
+                                    item("status") { OperationStatus(text) }
+                                }
+                                items(
+                                    count = visibleIndices?.size ?: widgets.size,
+                                    key = { visibleIndices?.get(it) ?: it },
+                                    contentType = { widgets[visibleIndices?.get(it) ?: it].javaClass }
+                                ) { position ->
+                                    val index = visibleIndices?.get(position) ?: position
+                                    val widget = widgets[index].withModuleLabel(patch?.labels?.get(index + 1))
+                                    Column(Modifier.graphicsLayer { this.alpha = alpha }) {
+                                        Box(Modifier.layoutOutline()) {
+                                            when (widget) {
+                                                is NativeWidget.Text -> Text(widget.value, style = if (widget.heading) {
+                                                    MaterialTheme.typography.headlineMedium
+                                                } else MaterialTheme.typography.bodyLarge)
+                                                is NativeWidget.Picture -> app?.let { AppPicture(store, it, widget) }
+                                                is NativeWidget.Input -> OutlinedTextField(
+                                                    value = fields[widget.id].orEmpty(),
+                                                    onValueChange = { value -> setValue(widget.id, value.take(INPUT_LIMIT)) },
+                                                    readOnly = busy,
+                                                    label = { Text(widget.label) },
+                                                    singleLine = widget.lines == 1,
+                                                    minLines = minOf(widget.lines, visibleInputLines),
+                                                    modifier = Modifier.fillMaxWidth().heightIn(max = inputHeight)
+                                                )
+                                                is NativeWidget.Button -> Button(
+                                                    onClick = {
+                                                        activeWidget = index
+                                                        run(widget)
+                                                    },
+                                                    shapes = ButtonDefaults.shapes(),
+                                                    enabled = !busy && pending == null
+                                                ) { Text(widget.label) }
                                             }
-                                            if (index == activeWidget) {
-                                                status?.let { OperationStatus(it) }
-                                                if (widget is NativeWidget.Button && widget.action == NativeAction.Camera) {
-                                                    preview?.let {
-                                                        Image(it.asImageBitmap(), contentDescription = stringResource(R.string.camera_preview), modifier = Modifier.fillMaxWidth())
-                                                    }
+                                        }
+                                        if (index == activeWidget) {
+                                            status?.let { OperationStatus(it) }
+                                            if (widget is NativeWidget.Button && widget.action == NativeAction.Camera) {
+                                                preview?.let {
+                                                    Image(it.asImageBitmap(), contentDescription = stringResource(R.string.camera_preview), modifier = Modifier.fillMaxWidth())
                                                 }
                                             }
                                         }
@@ -225,11 +250,35 @@ class RunnerActivity : LocalizedActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("widget", activeWidget)
-        outState.putBundle("fields", Bundle().apply { fields.forEach { (id, value) -> putString(id, value) } })
+        if (drafts.isNotEmpty()) {
+            val id = draftId ?: UUID.randomUUID().toString()
+            val file = draftFile(id)
+            try {
+                val output = file.startWrite()
+                try {
+                    output.bufferedWriter().apply { write(JSONObject(drafts).toString()); flush() }
+                    file.finishWrite(output)
+                } catch (error: IOException) {
+                    file.failWrite(output)
+                    throw error
+                }
+                draftId = id
+                outState.putString("draftId", id)
+            } catch (_: IOException) {
+                host.record("Runtime", "Could not save unsaved input", app)
+            }
+        } else {
+            draftId?.let { outState.putString("draftId", it) }
+        }
         pending?.let {
             outState.putString("pending", it.action.name)
             outState.putString("target", it.target)
         }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) draftId?.let { draftFile(it).delete() }
+        super.onDestroy()
     }
 
     private fun loadLayout(restored: Bundle?) {
@@ -242,15 +291,28 @@ class RunnerActivity : LocalizedActivity() {
         }
         layoutJob = lifecycleScope.launch {
             try {
-                val (content, initial) = withContext(Dispatchers.IO) {
+                val (content, initial, edited) = withContext(Dispatchers.IO) {
                     val loaded = NativeLayout.load(File(current.assets, current.entry), current.permissions, current.assets)
-                    loaded to loaded.fields.mapValues { (id, field) ->
-                        val value = restored?.getString(id) ?: field.key?.let { store.storage(current, "get", it, null) }
-                        value.orEmpty().take(INPUT_LIMIT)
+                    val savedDraft = draftId?.let { id ->
+                        runCatching {
+                            draftFile(id).openRead().bufferedReader().use { JSONObject(it.readText()) }
+                        }.getOrNull()
                     }
+                    val stored = if (loaded.fields.values.any { it.key != null }) store.storageSnapshot(current) else JSONObject()
+                    val edited = buildMap {
+                        for (id in loaded.fields.keys) {
+                            val draft = savedDraft?.opt(id) as? String ?: restored?.getString(id)
+                            if (draft != null) put(id, draft.take(INPUT_LIMIT))
+                        }
+                    }
+                    val initial = loaded.fields.mapValues { (id, field) ->
+                        edited[id] ?: field.key?.let { (stored.opt(it) as? String).orEmpty().take(INPUT_LIMIT) }.orEmpty()
+                    }
+                    Triple(loaded, initial, edited)
                 }
+                fields.putAll(initial)
+                drafts.putAll(edited)
                 layout = content
-                fields = initial
                 host.record("Runtime", "Native interface launched", current)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -264,7 +326,8 @@ class RunnerActivity : LocalizedActivity() {
     }
 
     private fun setValue(id: String, value: String) {
-        fields = fields + (id to value)
+        fields[id] = value
+        drafts[id] = value
     }
 
     private fun run(button: NativeWidget.Button) {
@@ -327,13 +390,13 @@ class RunnerActivity : LocalizedActivity() {
 
     private suspend fun runScript(current: MiniApp, id: String): String {
         val steps = checkNotNull(layout?.scripts?.get(id))
-        val initial = fields
+        val initial = fields.toMap()
         val debugging = current.debuggable && host.developerTools.value.scriptDebugger
         val result = withContext(Dispatchers.IO) {
             if (debugging) debugScript(store, current, id, steps, initial, debugger)
             else executeScript(store, current, steps, initial)
         }
-        fields = result.fields
+        for ((id, value) in result.fields) if (fields[id] != value) setValue(id, value)
         return result.status ?: getString(R.string.runner_script_done)
     }
 

@@ -1,32 +1,34 @@
-# 调试手册
+# Debugging guide
 
-打开开发者模式，再启用「动态调试」。底部终端用 Maple Mono 显示英文命令和输出。用 Enter 或输入法的前往键提交，实体键盘上下方向键可以查找命令历史。输入值来自应用或用户时按原样显示。
+[简体中文](DEBUGGING-ZH.md)
 
-| 命令 | 用法 |
+Enable Developer mode and turn on Dynamic debugging. The console at the bottom of the integrated app uses Maple Mono and displays English commands and output. Submit with Enter or the keyboard's Go action. Use the up and down arrow keys on a physical keyboard to browse command history. Values supplied by the app or user appear as entered.
+
+| Command | Use |
 | --- | --- |
-| `help` | 列出命令 |
-| `app` | 查看当前集成应用的 ID、版本和格式 |
-| `widgets` | 按清单顺序列出组件 |
-| `scripts` / `script ID` | 列出可运行脚本或查看一段脚本的指令 |
-| `run ID` | 运行当前集成应用中声明的脚本 |
-| `status` / `vars` | 查看脚本状态或暂停时的输入变量 |
-| `get FIELD` / `set FIELD VALUE` | 查看或修改暂停中的字段。值可含空格 |
-| `next` / `continue` / `pause` | 单步执行、连续执行或在下一条指令前恢复暂停 |
-| `break N` | 运行到第 N 条指令。被分支跳过的指令不会触发暂停 |
-| `stop` | 停止脚本并丢弃本次暂存的写入 |
-| `clear` | 清空本机终端中的回显 |
-| `lan on` / `lan status` / `lan off` | 在当前设备打开、查看或关闭局域网端口 |
+| `help` | List commands |
+| `app` | Show the current app's ID, version, and package format |
+| `widgets` | List widgets in layout order |
+| `scripts` / `script ID` | List scripts or inspect a script's instructions |
+| `run ID` | Run a script declared by the current app |
+| `status` / `vars` | Show execution status or paused variables |
+| `get FIELD` / `set FIELD VALUE` | Read or change a paused field. Values can contain spaces |
+| `next` / `continue` / `pause` | Step, resume, or pause before the next instruction |
+| `break N` | Run until instruction N. Breakpoints in skipped instructions do not trigger |
+| `stop` | Stop the script and discard writes staged by this run |
+| `clear` | Clear the local console |
+| `lan on` / `lan status` / `lan off` | Open, inspect, or close the LAN port on the current device |
 
-## 局域网
+## LAN debugging
 
-在当前集成应用的终端执行 `lan on`。在同一个私人 IPv4 局域网中运行：
+Run `lan on` from the current app's console. From another device on the same private IPv4 network, run the following command.
 
-```text
+```sh
 python3 tools/debug_client.py DEVICE_IP PORT TLS_FINGERPRINT
 ```
 
-将参数换成设备显示的值，按提示输入令牌。客户端验证 TLS 指纹后才发送令牌。离开集成应用时停止监听。局域网客户端可以控制当前脚本，端口的开启和关闭由设备上的终端操作。
+Use the values shown on the device and enter the session token when prompted. The client verifies the TLS fingerprint before sending the token. A LAN client can control the current app's script. Open and close the port from the local console. The listener stops when you leave the app.
 
-## 应用调试策略
+## App debugging policy
 
-清单中的 `"debuggable": false` 会拒绝本机和局域网调试，并禁止模块调整该集成应用。具有该声明的集成应用照常运行。应用作者需要调试时，可打包并安装明确声明 `"debuggable": true` 的开发副本，例如为其使用单独的应用 ID；缺省值为 `true`，便于旧包升级。
+A manifest with `"debuggable": false` disables local debugging, LAN debugging, and app-targeted modules for that package. The app remains usable. To debug your own app, build and install a development copy with `"debuggable": true`, optionally with a separate app ID. For compatibility with existing packages, the default is `true`.
