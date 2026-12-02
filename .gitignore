@@ -1,0 +1,18 @@
+.gradle/
+.kotlin/
+.idea/
+**/build/
+local.properties
+*.iml
+__pycache__/
+*.py[cod]
+
+# Local signing material and build outputs
+*.keystore
+*.jks
+*.p12
+*.apk
+*.aab
+key.properties
+.env
+.env.*

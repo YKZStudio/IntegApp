@@ -1,0 +1,478 @@
+package io.integapp.android
+
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import java.io.InputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import rikka.shizuku.Shizuku
+
+const val EXTRA_INSTANCE = "io.integapp.android.INSTANCE"
+internal const val ACTION_OPEN_MINIAPP = "io.integapp.android.OPEN_MINIAPP"
+
+class MainActivity : LocalizedActivity() {
+    private val model: LibraryModel by viewModels()
+
+    private var statusMessage by mutableStateOf<UiText?>(null)
+    private val binderReceived = Shizuku.OnBinderReceivedListener { runOnUiThread { model.refreshServices() } }
+    private val binderDied = Shizuku.OnBinderDeadListener { runOnUiThread { model.refreshServices() } }
+    private val shizukuResult = Shizuku.OnRequestPermissionResultListener { code, result ->
+        if (code == SHIZUKU_REQUEST) onAuthorization(Service.Shizuku, result)
+    }
+
+    private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri?.scheme == "content") model.install {
+            contentResolver.openInputStream(uri) ?: throw PackageError(message(R.string.error_selected_file))
+        }
+    }
+    private val openCatalog = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri?.scheme == "content") model.importCatalog {
+            contentResolver.openInputStream(uri) ?: throw PackageError(message(R.string.error_selected_catalog))
+        }
+    }
+    private val openModule = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri?.scheme == "content") model.importModule {
+            contentResolver.openInputStream(uri) ?: throw PackageError(message(R.string.error_selected_file))
+        }
+    }
+    private val systemPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        model.host.record("Permissions", if (granted) "Android permission granted" else "Android permission denied")
+        model.refreshAuthorization()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        Shizuku.addBinderReceivedListener(binderReceived)
+        Shizuku.addBinderDeadListener(binderDied)
+        Shizuku.addRequestPermissionResultListener(shizukuResult)
+        setContent {
+            IntegTheme(model.host) {
+                LibraryScreen(
+                    model = model,
+                    onImport = { openDocument.launch(arrayOf("*/*")) },
+                    onCatalogImport = { openCatalog.launch(arrayOf("*/*")) },
+                    onOpen = { openMiniApp(it.instance) },
+                    onPin = { pinShortcut(it) },
+                    onGrant = { app, capability, enabled ->
+                        if (model.setGrant(app, capability, enabled) && enabled) {
+                            capability.androidPermission?.let { permission ->
+                                if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+                                    systemPermission.launch(permission)
+                                }
+                            }
+                        }
+                    },
+                    systemGranted = { capability ->
+                        when (capability) {
+                            Capability.Shizuku -> model.services[Service.Shizuku] == ServiceState.Granted
+                            Capability.Dhizuku -> model.services[Service.Dhizuku] == ServiceState.Granted
+                            Capability.Root -> model.host.rootEnabled.value
+                            else -> hasSystemCapability(this, capability)
+                        }
+                    },
+                    settings = { modifier, openDeveloper ->
+                        SettingsScreen(model.host, model.modules, model.services, statusMessage, modifier,
+                            onImportModule = { openModule.launch(arrayOf("*/*")) },
+                            onRefresh = model::refreshServices, onRequest = ::request, onManager = ::openManager,
+                            rootBusy = model.rootBusy, onRoot = model::setRoot, onOpenDeveloper = openDeveloper, onLanguage = { language ->
+                                if (model.host.language != language) {
+                                    model.host.language = language
+                                    recreate()
+                                }
+                            })
+                    },
+                    onSystemSettings = {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                    }
+                )
+                Installer(model)
+            }
+        }
+        if (savedInstanceState == null) receiveShortcut(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        model.refreshAuthorization()
+        model.refreshServices()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveShortcut(intent)
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderReceived)
+        Shizuku.removeBinderDeadListener(binderDied)
+        Shizuku.removeRequestPermissionResultListener(shizukuResult)
+        super.onDestroy()
+    }
+
+    private fun request(service: Service) {
+        model.host.record("Permissions", "Requested ${service.label} authorization for IntegApp")
+        statusMessage = null
+        val failure = runCatching {
+            when (service) {
+                Service.Shizuku -> Services.requestShizuku(SHIZUKU_REQUEST)
+                Service.Dhizuku -> Services.requestDhizuku(this) { result ->
+                    runOnUiThread { if (!isDestroyed) onAuthorization(service, result) }
+                }
+            }
+        }.exceptionOrNull()
+        if (failure != null) {
+            statusMessage = (failure as? PackageError)?.text ?: message(R.string.error_auth_request)
+            model.host.record("Permissions", "${service.label} authorization request failed")
+            model.refreshServices()
+        }
+    }
+
+    private fun onAuthorization(service: Service, result: Int) {
+        val granted = result == PackageManager.PERMISSION_GRANTED
+        statusMessage = if (granted) message(R.string.service_authorized, service.label) else message(R.string.service_denied, service.label)
+        model.host.record("Permissions", "${service.label} authorization ${if (granted) "granted" else "denied"}")
+        model.refreshServices()
+    }
+
+    private fun openManager(service: Service) {
+        val intent = packageManager.getLaunchIntentForPackage(service.packageName)
+        if (intent == null || runCatching { startActivity(intent) }.isFailure) {
+            statusMessage = message(R.string.service_open_hint, service.label)
+        }
+    }
+
+    companion object {
+        private const val SHIZUKU_REQUEST = 4301
+    }
+
+    private fun receiveShortcut(intent: Intent) {
+        if (intent.action != ACTION_OPEN_MINIAPP) return
+        val instance = intent.getStringExtra(EXTRA_INSTANCE) ?: return
+        if (model.store.find(instance) == null) {
+            Toast.makeText(this, R.string.shortcut_removed, Toast.LENGTH_SHORT).show()
+        } else {
+            openMiniApp(instance)
+        }
+    }
+
+    private fun openMiniApp(instance: String) {
+        startActivity(Intent(this, RunnerActivity::class.java).putExtra(EXTRA_INSTANCE, instance))
+    }
+
+    private fun pinShortcut(app: MiniApp) {
+        val manager = getSystemService(ShortcutManager::class.java)
+        if (manager?.isRequestPinShortcutSupported != true) {
+            model.report(message(R.string.shortcut_not_supported))
+            return
+        }
+        if (manager.pinnedShortcuts.any { it.id == app.instance && it.isEnabled }) {
+            model.report(message(R.string.shortcut_exists))
+            return
+        }
+        val shortcutIntent = Intent(this, MainActivity::class.java)
+            .setAction(ACTION_OPEN_MINIAPP)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(EXTRA_INSTANCE, app.instance)
+        val bitmap = app.iconFile?.let { BitmapFactory.decodeFile(it.path) }
+        val icon = bitmap?.let { Icon.createWithBitmap(it) } ?: Icon.createWithResource(this, R.drawable.ic_integapp)
+        val shortcut = ShortcutInfo.Builder(this, app.instance)
+            .setShortLabel(app.name)
+            .setIcon(icon)
+            .setIntent(shortcutIntent)
+            .build()
+        val requested = runCatching { manager.requestPinShortcut(shortcut, null) }.getOrDefault(false)
+        model.host.record("Shortcuts", if (requested) "Requested pinned shortcut" else "Pinned shortcut request failed", app)
+        model.report(if (requested) message(R.string.shortcut_confirm) else message(R.string.shortcut_request_error))
+    }
+}
+
+internal fun hasSystemCapability(context: Context, capability: Capability): Boolean {
+    val permission = capability.androidPermission
+    if (permission != null &&
+        ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+    ) return false
+    return when (capability) {
+        Capability.Notifications -> context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+        Capability.Camera -> context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+        Capability.Root -> HostState.get(context).rootEnabled.value
+        else -> true
+    }
+}
+
+internal class LibraryModel(application: Application) : AndroidViewModel(application) {
+    val store = IntegStore.get(application)
+    val host = HostState.get(application)
+    val modules = Modules.get(application)
+    private val catalog = Catalog(application)
+    var catalogApps by mutableStateOf(catalog.entries())
+        private set
+    var rootBusy by mutableStateOf(false)
+        private set
+    var services by mutableStateOf<Map<Service, ServiceState>>(emptyMap())
+        private set
+    private var serviceRefresh: Job? = null
+    var apps by mutableStateOf(store.all())
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf<Pair<Int, UiText>?>(null)
+        private set
+    var authorizationRevision by mutableIntStateOf(0)
+        private set
+
+    fun refreshAuthorization() {
+        authorizationRevision++
+    }
+
+    fun refreshServices() {
+        serviceRefresh?.cancel()
+        serviceRefresh = viewModelScope.launch {
+            services = withContext(Dispatchers.IO) {
+                Service.entries.associateWith { Services.status(getApplication(), it) }
+            }
+        }
+    }
+
+    fun importModule(open: () -> InputStream) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { modules.import(open()) }
+                report(message(R.string.module_imported))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                report((error as? PackageError)?.text ?: message(R.string.module_invalid))
+            }
+        }
+    }
+
+    fun report(message: UiText) {
+        notice = (notice?.first ?: 0) + 1 to message
+    }
+
+    private val history = InstallHistory(application)
+    private val english = application.withLanguage(AppLanguage.English).resources
+    var installHistory by mutableStateOf(history.entries)
+        private set
+    var installPlan by mutableStateOf<InstallPlan?>(null)
+        private set
+    private val currentProgress = MutableStateFlow<InstallProgress?>(null)
+    val installProgress = currentProgress.asStateFlow()
+    private val progress: (InstallProgress) -> Unit = { currentProgress.value = it }
+
+    private fun logInstall(message: String) {
+        history.record(message)
+        installHistory = history.entries
+    }
+
+    fun clearInstallHistory() {
+        history.clear()
+        installHistory = history.entries
+    }
+
+    fun install(open: () -> InputStream) = prepareInstall {
+        open().use { store.prepare(it, null, progress) }
+    }
+
+    fun install(entry: CatalogApp) = prepareInstall {
+        downloadHttps(entry.url, PACKAGE_LIMIT) { store.prepare(it, entry, progress) }
+    }
+
+    private fun prepareInstall(load: () -> InstallPlan) {
+        if (busy || installPlan != null) return
+        busy = true
+        currentProgress.value = InstallProgress(message(R.string.install_preparing))
+        logInstall("Started reading app package")
+        viewModelScope.launch {
+            try {
+                val plan = withContext(Dispatchers.IO) { load() }
+                installPlan = plan
+                logInstall("Validated ${plan.app.name} ${plan.app.version}")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val reason = (error as? PackageError)?.text ?: message(R.string.install_prepare_error)
+                logInstall("Could not prepare installation · ${reason.resolve(english)}")
+                report(reason)
+            } finally {
+                busy = false
+                currentProgress.value = null
+            }
+        }
+    }
+
+    fun cancelInstall() {
+        if (busy) return
+        val plan = installPlan ?: return
+        installPlan = null
+        busy = true
+        logInstall("Canceled installation of ${plan.app.name}")
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { plan.app.directory.deleteRecursively() }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun finishInstall(selection: Set<String>, accepted: Boolean) {
+        if (busy) return
+        val plan = installPlan ?: return
+        if (plan.license != null && !accepted) return
+        installPlan = null
+        busy = true
+        currentProgress.value = InstallProgress(message(R.string.install_installing, plan.app.name))
+        if (plan.license != null) logInstall("Accepted license for ${plan.app.name}")
+        if (plan.options.isNotEmpty()) logInstall("Installation options · ${selection.sorted().joinToString().ifEmpty { "None" }}")
+        viewModelScope.launch {
+            try {
+                var lastPhase: UiText? = null
+                val app = withContext(Dispatchers.IO) {
+                    try {
+                        store.finish(plan, selection, accepted) { update ->
+                            if (lastPhase != update.message) {
+                                lastPhase = update.message
+                                viewModelScope.launch { logInstall(update.message.resolve(english)) }
+                            }
+                            progress(update)
+                        }
+                    } finally {
+                        plan.app.directory.deleteRecursively()
+                    }
+                }
+                apps = withContext(Dispatchers.IO) { store.all() }
+                host.record("Packages", "Native app package installed", app)
+                logInstall("Installation complete · ${app.name} ${app.version}")
+                report(message(R.string.install_success, app.name))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val reason = (error as? PackageError)?.text ?: message(R.string.install_finish_error)
+                logInstall("Installation failed · ${reason.resolve(english)}")
+                report(reason)
+            } finally {
+                busy = false
+                currentProgress.value = null
+            }
+        }
+    }
+
+    fun importCatalog(open: () -> InputStream) = updateCatalog { open().use(catalog::importFrom) }
+
+    fun importCatalog(url: String) = updateCatalog {
+        downloadHttps(url, 512L * 1024, catalog::importFrom)
+    }
+
+    private fun updateCatalog(load: () -> List<CatalogApp>) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                catalogApps = withContext(Dispatchers.IO) { load() }
+                report(message(R.string.catalog_import_success))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                report((error as? PackageError)?.text ?: message(R.string.catalog_import_error))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun setRoot(enabled: Boolean) {
+        if (rootBusy) return
+        if (!enabled) {
+            host.setRootEnabled(false)
+            refreshAuthorization()
+            return
+        }
+        rootBusy = true
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { RootAccess.uid() }
+                host.setRootEnabled(true)
+                refreshAuthorization()
+                report(message(R.string.root_authorized))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                report((error as? PackageError)?.text ?: message(R.string.root_check_failed))
+            } finally {
+                rootBusy = false
+            }
+        }
+    }
+
+    fun setGrant(app: MiniApp, capability: Capability, enabled: Boolean): Boolean {
+        return try {
+            store.setGrant(app, capability, enabled)
+            host.record("Permissions", "${capability.key} · ${if (enabled) "Enabled" else "Revoked"}", app)
+            refreshAuthorization()
+            true
+        } catch (_: Exception) {
+            report(message(R.string.grant_save_error))
+            false
+        }
+    }
+
+    fun uninstall(app: MiniApp) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    store.uninstall(app)
+                    val context = getApplication<Application>()
+                    runCatching {
+                        context.getSystemService(ShortcutManager::class.java)
+                            ?.disableShortcuts(listOf(app.instance), context.withLanguage(host.language).getString(R.string.shortcut_removed))
+                    }
+                    runCatching {
+                        context.getSystemService(NotificationManager::class.java)
+                            ?.deleteNotificationChannel(app.instance)
+                    }
+                }
+                apps = store.all()
+                host.record("Packages", "App uninstalled", app)
+                report(message(R.string.uninstall_success, app.name))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                report(message(R.string.uninstall_failed))
+            } finally {
+                busy = false
+            }
+        }
+    }
+}
