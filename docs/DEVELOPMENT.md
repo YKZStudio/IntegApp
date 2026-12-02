@@ -14,6 +14,10 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The minimum s
 
 Official APKs since 2.1.0 use the same certificate. To build a compatible update, keep the original keystore private and pass `-PintegappSigningKeystore=/absolute/path/to/key.jks`. The build verifies the signing entry and certificate fingerprint. Without that argument, use your local Android debug keystore for development builds. Version 2.0.0 has a different certificate.
 
+## Publish a release
+
+On branch `distribution/vX.Y.Z`, include the signed `IntegApp-X.Y.Z-debug.apk`, its checksum in `.release/SHA256SUMS`, and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The release workflow combines both into the GitHub description and uploads the APK as `IntegApp.apk`, which is the file the README download button points to. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
+
 ## Android 12 emulator
 
 Use the Android SDK command-line tools to create an AOSP Android 12 (API 31, x86_64) virtual device.

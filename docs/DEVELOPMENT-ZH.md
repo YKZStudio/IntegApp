@@ -12,6 +12,10 @@
 
 官方 APK 自 2.1.0 起使用同一签名证书。发布覆盖升级包时，私下保管原密钥并传入 `-PintegappSigningKeystore=/absolute/path/to/key.jks`，构建会检查密钥条目和证书指纹。省略该参数时可以使用本地调试密钥构建开发版。2.0.0 使用不同的证书。
 
+## 发布发行版
+
+在 `distribution/vX.Y.Z` 分支放入签名后的 `IntegApp-X.Y.Z-debug.apk`，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。发布流程会合并两份说明，并将 APK 以 `IntegApp.apk` 上传，供 README 的下载按钮使用。修改已发布的说明时，流程会先核对标签和现有 APK。
+
 ## Android 12 模拟器
 
 用 Android SDK 命令行工具创建 AOSP Android 12（API 31，x86_64）虚拟设备。

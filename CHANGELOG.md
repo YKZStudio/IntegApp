@@ -2,6 +2,11 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 3.2.1
+
+- Redrew the launcher and default shortcut icon as a scalable rounded square.
+- GitHub releases now require English and Simplified Chinese release notes.
+
 ## 3.2.0
 
 - Removed layout-specific file size, widget count, text length, and label length limits. Long layouts render native widgets as they enter the viewport.

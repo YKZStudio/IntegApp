@@ -31,8 +31,8 @@ android {
         applicationId = "io.integapp.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "3.2.0"
+        versionCode = 16
+        versionName = "3.2.1"
     }
 
     if (distributionKeystore != null) {

@@ -1,0 +1,62 @@
+name: Publish signed APK
+on:
+  push:
+    branches:
+      - 'distribution/v*'
+    paths:
+      - '.release/**'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish verified APK and bilingual notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-tags --single-branch --branch "$RELEASE_BRANCH" "https://github.com/$GITHUB_REPOSITORY.git" .publication
+          cd .publication
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+          tag="${RELEASE_BRANCH#distribution/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="IntegApp-${tag#v}-debug.apk"
+          test -s "$file"
+          read -r checksum checksumFile < .release/SHA256SUMS
+          [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
+          test "$checksumFile" = "$file"
+          printf '%s  %s\n' "$checksum" "$file" | sha256sum --check --strict
+          source="$(cat .release/SOURCE)"
+          [[ "$source" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]
+
+          for translation in .release/NOTES.md .release/NOTES-ZH.md; do
+            if ! grep -q '[^[:space:]]' "$translation"; then
+              echo "::error file=$translation::Both English and Simplified Chinese release notes are required."
+              exit 1
+            fi
+          done
+          notes="$(mktemp)"
+          {
+            printf '## English\n\n'
+            cat .release/NOTES.md
+            printf '\n\n## 简体中文\n\n'
+            cat .release/NOTES-ZH.md
+            printf '\n'
+          } > "$notes"
+
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            target="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" |
+              awk '$2 ~ /\^\{\}$/ { peeled = $1; next } { tag = $1 } END { print (peeled ? peeled : tag) }')"
+            test "$target" = "$source"
+            existing="$(mktemp -d)"
+            gh release download "$tag" --pattern IntegApp.apk --dir "$existing"
+            cmp "$file" "$existing/IntegApp.apk"
+            gh release edit "$tag" --notes-file "$notes"
+          else
+            mv "$file" IntegApp.apk
+            gh release create "$tag" IntegApp.apk --target "$source" --title "IntegApp ${tag#v}" --notes-file "$notes"
+          fi
