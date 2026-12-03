@@ -279,6 +279,7 @@
     <string name="settings_services">System services</string>
     <string name="settings_theme">Accent color</string>
     <string name="settings_version">Version</string>
+    <string name="settings_version_test">%1$s (Test build)</string>
     <string name="shortcut_confirm">Confirm the shortcut in the launcher dialog.</string>
     <string name="shortcut_exists">This app already has a home screen shortcut.</string>
     <string name="shortcut_not_supported">The current launcher does not support pinned shortcuts.</string>

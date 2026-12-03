@@ -2,6 +2,11 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 0.3.2.1
+
+- Added the `0.` prefix for test builds and omit the final component when it is zero.
+- Marked test builds in Android settings and GitHub Releases.
+
 ## 3.2.1
 
 - Switched the official APK to a new signing certificate after the previous key was lost. Upgrading from 3.2.0 or earlier requires uninstalling the old version, which removes IntegApp's local data.

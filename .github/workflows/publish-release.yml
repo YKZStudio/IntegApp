@@ -23,7 +23,15 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
           tag="${RELEASE_BRANCH#distribution/}"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          release_flags=()
+          title="IntegApp ${tag#v}"
+          if [[ "$tag" =~ ^v0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?$ ]]; then
+            release_flags=(--prerelease --latest=false)
+            title="$title (Test build)"
+          elif [[ ! "$tag" =~ ^v[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag $tag"
+            exit 1
+          fi
           file="IntegApp-${tag#v}-debug.apk"
           test -s "$file"
           read -r checksum checksumFile < .release/SHA256SUMS
@@ -55,8 +63,8 @@ jobs:
             existing="$(mktemp -d)"
             gh release download "$tag" --pattern IntegApp.apk --dir "$existing"
             cmp "$file" "$existing/IntegApp.apk"
-            gh release edit "$tag" --notes-file "$notes"
+            gh release edit "$tag" --notes-file "$notes" "${release_flags[@]}"
           else
             mv "$file" IntegApp.apk
-            gh release create "$tag" IntegApp.apk --target "$source" --title "IntegApp ${tag#v}" --notes-file "$notes"
+            gh release create "$tag" IntegApp.apk --target "$source" --title "$title" --notes-file "$notes" "${release_flags[@]}"
           fi

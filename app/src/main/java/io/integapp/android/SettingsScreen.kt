@@ -157,7 +157,13 @@ internal fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(stringResource(R.string.settings_version), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodyMedium,
+                val version = BuildConfig.VERSION_NAME
+                val versionLabel = if (version.startsWith("0.")) {
+                    stringResource(R.string.settings_version_test, version)
+                } else {
+                    version
+                }
+                Text(versionLabel, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

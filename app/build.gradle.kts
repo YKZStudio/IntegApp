@@ -7,6 +7,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
+val releaseVersion = "3.2.1"
+val testVersion = "0.$releaseVersion".removeSuffix(".0")
 val distributionCertificate = "1d4dc634e31e48f586628623f2cbbb39f349317506b63169f174371f9b610453"
 val distributionKeyAlias = "integapp-release"
 val distributionPassword = providers.environmentVariable("INTEGAPP_SIGNING_PASSWORD")
@@ -36,8 +38,8 @@ android {
         applicationId = "io.integapp.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "3.2.1"
+        versionCode = 17
+        versionName = testVersion
     }
 
     if (distributionKeystore != null) {

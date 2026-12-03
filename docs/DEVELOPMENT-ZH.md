@@ -22,7 +22,9 @@
 
 ## 发布发行版
 
-在 `distribution/vX.Y.Z` 分支放入签名后的 `IntegApp-X.Y.Z-debug.apk`，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。发布流程会合并两份说明，并将 APK 以 `IntegApp.apk` 上传，供 README 的下载按钮使用。修改已发布的说明时，流程会先核对标签和现有 APK。
+在 `app/build.gradle.kts` 中设置三段式基础版本，每次发布 APK 时递增 Android 的 `versionCode`。测试版在版本号前加 `0.`，末尾补丁号为零时省去这段。例如，`3.2.0` 显示为 `0.3.2`，`3.2.1` 显示为 `0.3.2.1`。
+
+分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.3.2.1-debug.apk` 放在 `distribution/v0.3.2.1` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk`，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
 
 ## Android 12 模拟器
 
