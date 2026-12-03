@@ -3,9 +3,13 @@ package io.integapp.android
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -28,64 +32,109 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 internal enum class ThemeColor(@get:androidx.annotation.StringRes val label: Int, val swatch: Color? = null) {
-    Iris(R.string.theme_iris, Color(0xFF5142B7)),
-    Jade(R.string.theme_jade, Color(0xFF006B57)),
-    Amber(R.string.theme_amber, Color(0xFF935318)),
-    Ocean(R.string.theme_ocean, Color(0xFF245FA9)),
-    Rose(R.string.theme_rose, Color(0xFFAB3F66)),
-    Forest(R.string.theme_forest, Color(0xFF386742)),
+    Iris(R.string.theme_iris, Color(0xFF4E3FD1)),
+    Jade(R.string.theme_jade, Color(0xFF0E6B57)),
+    Amber(R.string.theme_amber, Color(0xFF9A5A12)),
+    Ocean(R.string.theme_ocean, Color(0xFF1F5FA6)),
+    Rose(R.string.theme_rose, Color(0xFFA83A5D)),
+    Forest(R.string.theme_forest, Color(0xFF33693F)),
     Wallpaper(R.string.theme_dynamic),
     Custom(R.string.theme_custom)
 }
 
+/**
+ * Iris on paper and iris on ink. Surfaces stay neutral so integrated app content
+ * and the debug console read as separate layers instead of one pastel wash.
+ */
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF5142B7),
+    primary = Color(0xFF4E3FD1),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7DEFF),
-    onPrimaryContainer = Color(0xFF20135D),
-    secondary = Color(0xFF584A77),
-    secondaryContainer = Color(0xFFEBDDFF),
-    onSecondaryContainer = Color(0xFF25163E),
-    tertiary = Color(0xFF30653B),
-    tertiaryContainer = Color(0xFFC1F7BF),
-    onTertiaryContainer = Color(0xFF082D16),
-    background = Color(0xFFF8F6FE),
-    onBackground = Color(0xFF1D1830),
-    surface = Color(0xFFF8F6FE),
-    onSurface = Color(0xFF1D1830),
-    surfaceVariant = Color(0xFFE8E1F1),
-    onSurfaceVariant = Color(0xFF514A62),
-    surfaceContainer = Color(0xFFF1EDF9),
-    surfaceContainerLow = Color(0xFFFDFBFF),
-    surfaceContainerHigh = Color(0xFFEAE5F7),
-    outline = Color(0xFF7C738B),
-    outlineVariant = Color(0xFFCDC4D9)
+    primaryContainer = Color(0xFFE4E0FF),
+    onPrimaryContainer = Color(0xFF1A1050),
+    secondary = Color(0xFF5A5578),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE9E6F6),
+    onSecondaryContainer = Color(0xFF1D1833),
+    tertiary = Color(0xFF0E6B5C),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFC6F0E5),
+    onTertiaryContainer = Color(0xFF00332B),
+    background = Color(0xFFF6F5F1),
+    onBackground = Color(0xFF17161D),
+    surface = Color(0xFFF6F5F1),
+    onSurface = Color(0xFF17161D),
+    surfaceVariant = Color(0xFFE7E4EF),
+    onSurfaceVariant = Color(0xFF4B4860),
+    surfaceDim = Color(0xFFDCD8D1),
+    surfaceBright = Color(0xFFFDFCF9),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFBFAF7),
+    surfaceContainer = Color(0xFFF1EFEA),
+    surfaceContainerHigh = Color(0xFFEAE7E1),
+    surfaceContainerHighest = Color(0xFFE2DED7),
+    outline = Color(0xFF79757F),
+    outlineVariant = Color(0xFFDCD8D2),
+    inverseSurface = Color(0xFF17161D),
+    inverseOnSurface = Color(0xFFF3F1EC)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFC8BBFF),
-    onPrimary = Color(0xFF291575),
-    primaryContainer = Color(0xFF392C81),
-    onPrimaryContainer = Color(0xFFEEE7FF),
-    secondary = Color(0xFFD5C3F3),
-    secondaryContainer = Color(0xFF44355F),
-    onSecondaryContainer = Color(0xFFF1E6FF),
-    tertiary = Color(0xFFA3DBA8),
-    tertiaryContainer = Color(0xFF244C2C),
-    onTertiaryContainer = Color(0xFFC1F7BF),
-    background = Color(0xFF15111F),
-    onBackground = Color(0xFFF1E9FA),
-    surface = Color(0xFF15111F),
-    onSurface = Color(0xFFF1E9FA),
-    onSurfaceVariant = Color(0xFFD1C7DF),
-    surfaceContainer = Color(0xFF211B2F),
-    surfaceContainerLow = Color(0xFF1C1728),
-    surfaceContainerHigh = Color(0xFF2B243B),
-    outline = Color(0xFF9489A5),
-    outlineVariant = Color(0xFF463E55)
+    primary = Color(0xFFC7BEFF),
+    onPrimary = Color(0xFF241A66),
+    primaryContainer = Color(0xFF3B2F9E),
+    onPrimaryContainer = Color(0xFFE9E4FF),
+    secondary = Color(0xFFCCC6E6),
+    onSecondary = Color(0xFF2A2740),
+    secondaryContainer = Color(0xFF3A3756),
+    onSecondaryContainer = Color(0xFFE9E6F6),
+    tertiary = Color(0xFF7FD7C4),
+    onTertiary = Color(0xFF00352C),
+    tertiaryContainer = Color(0xFF14524A),
+    onTertiaryContainer = Color(0xFFC6F0E5),
+    background = Color(0xFF121118),
+    onBackground = Color(0xFFEDEAF2),
+    surface = Color(0xFF121118),
+    onSurface = Color(0xFFEDEAF2),
+    surfaceVariant = Color(0xFF2A2836),
+    onSurfaceVariant = Color(0xFFCBC7DA),
+    surfaceDim = Color(0xFF121118),
+    surfaceBright = Color(0xFF35323F),
+    surfaceContainerLowest = Color(0xFF0D0C12),
+    surfaceContainerLow = Color(0xFF17161E),
+    surfaceContainer = Color(0xFF1C1B24),
+    surfaceContainerHigh = Color(0xFF24222E),
+    surfaceContainerHighest = Color(0xFF2C2A37),
+    outline = Color(0xFF908CA0),
+    outlineVariant = Color(0xFF2E2C3A),
+    inverseSurface = Color(0xFFEDEAF2),
+    inverseOnSurface = Color(0xFF17161D)
+)
+
+private val IntegShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
+)
+
+private val IntegTypography = Typography(
+    displaySmall = TextStyle(fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.8).sp, fontWeight = FontWeight.Bold),
+    headlineLarge = TextStyle(fontSize = 30.sp, lineHeight = 38.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = TextStyle(fontSize = 25.sp, lineHeight = 33.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.SemiBold),
+    headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 23.sp, letterSpacing = 0.1.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.Medium)
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -114,18 +163,17 @@ internal fun IntegTheme(host: HostState, allowDiagnostics: Boolean = true, conte
             isAppearanceLightNavigationBars = !dark
         }
     }
-    val generated = remember(accent, custom, dark) {
-        colorSchemeFor(accent.swatch ?: custom, dark)
+    val generated = remember(accent, custom, dark) { colorSchemeFor(accent.swatch ?: custom, dark) }
+    val scheme = when {
+        accent == ThemeColor.Wallpaper && Build.VERSION.SDK_INT >= 31 ->
+            if (dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
+        accent == ThemeColor.Iris || accent == ThemeColor.Wallpaper -> if (dark) DarkColors else LightColors
+        else -> generated
     }
     MaterialExpressiveTheme(
-        colorScheme = when {
-            accent == ThemeColor.Wallpaper && Build.VERSION.SDK_INT >= 31 ->
-                if (dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
-            accent == ThemeColor.Jade -> if (dark) JadeDark else JadeLight
-            accent == ThemeColor.Amber -> if (dark) AmberDark else AmberLight
-            accent == ThemeColor.Iris || accent == ThemeColor.Wallpaper -> if (dark) DarkColors else LightColors
-            else -> generated
-        },
+        colorScheme = scheme,
+        typography = IntegTypography,
+        shapes = IntegShapes,
         motionScheme = MotionScheme.expressive()
     ) {
         CompositionLocalProvider(LocalDeveloperTools provides tools) {

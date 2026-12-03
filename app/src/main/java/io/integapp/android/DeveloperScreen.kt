@@ -24,7 +24,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -103,13 +102,15 @@ internal fun DeveloperScreen(model: LibraryModel, modifier: Modifier) {
     }
 
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(stringResource(R.string.developer_tab), style = MaterialTheme.typography.headlineLarge)
+        PageHeader(title = stringResource(R.string.developer_tab), kicker = versionKicker())
         DeveloperOptions(model.host)
-        Text(stringResource(R.string.logs), style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(top = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.logs), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            MetaChip(stringResource(R.string.log_event_count, scoped.size), mono = true)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LogSource.entries.forEach { option ->
                 FilterChip(

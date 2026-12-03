@@ -45,7 +45,7 @@ Choose system, light, or dark appearance. You can select a preset accent, pick a
 
 ## Developer tools and logs
 
-Tap the version at the bottom of Settings seven times to reveal the Developer tab. Drawing diagnostics include touch indicators, pointer location, redraw indicators, layout bounds, and animation scales. Dynamic debugging opens an English console inside integrated apps. See the [debugging guide](DEBUGGING.md).
+Tap the version at the bottom of Settings seven times to reveal the Developer tab. Drawing diagnostics include touch indicators, pointer location, redraw indicators, layout bounds, and animation scales. Dynamic debugging opens a collapsible English console pinned to the bottom of every integrated app; the arrow in its header collapses it to a single row. See the [debugging guide](DEBUGGING.md).
 
 Log entries are selectable plain text, newest first. Scroll horizontally to read long lines. Filter by source, app, event category, or search term. Export saves the filtered results and clearing logs asks for confirmation. Up to 120 installation events and 250 debug events are retained. Events are recorded in English. Existing logs and package-supplied strings keep their original language. User input, document paths, notification bodies, and service return values are excluded from logs.
 

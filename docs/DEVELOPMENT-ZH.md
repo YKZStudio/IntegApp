@@ -2,7 +2,7 @@
 
 [English](DEVELOPMENT.md)
 
-使用 JDK 17 和 Android SDK 36 构建：
+使用 JDK 17 及以上和 Android SDK 36 构建：
 
 ```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
@@ -10,7 +10,13 @@
 
 宿主最低支持 Android 8.0。可用 Android Studio 打开项目，或在项目根目录运行上面的命令。APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。应用包和脚本见[应用包格式](PACKAGE-FORMAT-ZH.md)，软件库目录见[使用指南](USER-GUIDE-ZH.md#软件库)。
 
-原签名密钥已遗失，官方 APK 自 3.2.1 起使用新签名证书。使用 3.2.0 或更早版本的用户需先卸载旧版，再安装 3.2.1。卸载会清除 IntegApp 的本地数据。
+官方 APK 自 0.3.3 起改用新的签名证书。它取代 3.2.1 使用的证书，Android 无法在 3.2.1 及更早版本上直接覆盖安装：请先保留 `.integapp` 安装包，导出各集成应用支持导出的数据，卸载旧版 IntegApp，安装新版后再重新导入。卸载会清除 IntegApp 的本地数据，包括设置和已安装的集成应用。
+
+当前证书指纹（DER 证书的 SHA-256）：
+
+```text
+5F:63:F3:D2:A5:90:3F:6F:F1:01:33:B6:2F:D0:6A:76:4D:58:42:08:45:9B:2F:C4:45:3B:88:C4:43:3B:B6:70
+```
 
 构建官方 APK 时，使用包含 `integapp-release` 条目的私有 PKCS #12 密钥库，在环境中安全设置 `INTEGAPP_SIGNING_PASSWORD`，然后运行以下命令。
 
@@ -18,13 +24,13 @@
 ./gradlew :app:assembleDebug -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
 ```
 
-构建会检查签名条目和证书指纹。请为后续发布妥善备份密钥库和密码。省略密钥库参数时，构建使用本机的 Android 调试密钥。
+构建会检查签名条目，并核对上方证书指纹。请为后续发布妥善备份密钥库和密码。省略密钥库参数时，构建使用本机的 Android 调试密钥。
 
 ## 发布发行版
 
-在 `app/build.gradle.kts` 中设置三段式基础版本，每次发布 APK 时递增 Android 的 `versionCode`。测试版在版本号前加 `0.`，末尾补丁号为零时省去这段。例如，`3.2.0` 显示为 `0.3.2`，`3.2.1` 显示为 `0.3.2.1`。
+在 `app/build.gradle.kts` 中设置三段式基础版本，每次发布 APK 时递增 Android 的 `versionCode`。测试版在版本号前加 `0.`，末尾补丁号为零时省去这段。例如，`3.3.0` 显示为 `0.3.3`，`3.2.1` 显示为 `0.3.2.1`。
 
-分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.3.2.1-debug.apk` 放在 `distribution/v0.3.2.1` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk`，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
+分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.3.3-debug.apk` 放在 `distribution/v0.3.3` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk`，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
 
 ## Android 12 模拟器
 

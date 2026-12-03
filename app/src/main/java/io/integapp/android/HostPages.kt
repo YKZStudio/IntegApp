@@ -1,5 +1,6 @@
 package io.integapp.android
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,20 +24,29 @@ import androidx.compose.ui.unit.dp
 internal fun ContentPage(body: @Composable (Modifier) -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
-            body(Modifier.widthIn(max = 640.dp).fillMaxSize().layoutOutline(20.dp, 12.dp, guides = true).padding(horizontal = 20.dp, vertical = 12.dp))
+            body(
+                Modifier.widthIn(max = 640.dp).fillMaxSize()
+                    .layoutOutline(20.dp, 12.dp, guides = true)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+            )
         }
     }
 }
 
 @Composable
 internal fun SettingsPanel(title: String, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = RoundedCornerShape(26.dp),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant)
     ) {
-        Column(Modifier.layoutOutline(20.dp, 20.dp, guides = true).padding(20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Column(
+            Modifier.layoutOutline(20.dp, 20.dp, guides = true).padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             content()
         }
     }

@@ -2,6 +2,14 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 0.3.3
+
+- Redesigned the interface: paper-and-ink surfaces with hairline cards, a floating navigation capsule, a new app list, rebuilt app details, catalog, settings, and about panels, and a monospaced metadata voice.
+- Rebuilt the debug console as a collapsible pane pinned to the bottom of every integrated app. It is now a weighted column child, so enabling Dynamic debugging always produces a visible console instead of a pane that could be measured away; the header reports Idle, Running, or Paused, and developer logs record `Console mounted` for each launch.
+- Added `ConsolePolicy` and version-name unit tests that lock both behaviours down.
+- Official APK now uses a new signing certificate (fingerprint in the development guide). Upgrading from 3.2.1 or earlier requires uninstalling the old version, which removes IntegApp's local data.
+- Test builds continue to use the `0.` version line, are labelled as test builds in the app, in Android app info, and on GitHub Releases, and are published as prereleases.
+
 ## 0.3.2.1
 
 - Added the `0.` prefix for test builds and omit the final component when it is zero.

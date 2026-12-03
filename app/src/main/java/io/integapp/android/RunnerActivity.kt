@@ -28,12 +28,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -41,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -126,10 +130,13 @@ class RunnerActivity : LocalizedActivity() {
                     if (!tools.scriptDebugger) {
                         stopLan()
                         debugger.stop()
+                    } else {
+                        host.record("Debug", "Console mounted · debuggable=${app?.debuggable == true}", app)
                     }
                 }
+                var consoleExpanded by rememberSaveable { mutableStateOf(true) }
                 ContentPage { modifier ->
-                    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             val content = layout
                             val hidden = patch?.hidden.orEmpty()
@@ -201,12 +208,16 @@ class RunnerActivity : LocalizedActivity() {
                                 }
                             }
                         }
-                        if (tools.scriptDebugger) ScriptDebuggerPanel(
-                            allowed = app?.debuggable == true,
+                        if (ConsolePolicy.mounted(tools.scriptDebugger)) ScriptDebuggerPanel(
+                            allowed = ConsolePolicy.active(tools.scriptDebugger, app?.debuggable == true),
                             state = debugState,
                             lan = lan,
+                            expanded = consoleExpanded,
+                            onExpandedChange = { consoleExpanded = it },
                             execute = { console(it, remote = false) },
-                            modifier = Modifier.fillMaxHeight(.32f)
+                            // Weighted on purpose: the pane keeps its share of the column
+                            // even when the integrated app layout is taller than the screen.
+                            modifier = if (consoleExpanded) Modifier.weight(ConsoleWeight) else Modifier
                         )
                     }
                 }
@@ -220,7 +231,7 @@ class RunnerActivity : LocalizedActivity() {
     }
 
     private fun startLan() {
-        if (app?.debuggable != true || !host.developerTools.value.scriptDebugger || lanJob != null) return
+        if (!ConsolePolicy.active(host.developerTools.value.scriptDebugger, app?.debuggable == true) || lanJob != null) return
         lan = LanDebugState.Starting
         lanJob = lifecycleScope.launch {
             try {
@@ -391,7 +402,7 @@ class RunnerActivity : LocalizedActivity() {
     private suspend fun runScript(current: MiniApp, id: String): String {
         val steps = checkNotNull(layout?.scripts?.get(id))
         val initial = fields.toMap()
-        val debugging = current.debuggable && host.developerTools.value.scriptDebugger
+        val debugging = ConsolePolicy.active(host.developerTools.value.scriptDebugger, current.debuggable)
         val result = withContext(Dispatchers.IO) {
             if (debugging) debugScript(store, current, id, steps, initial, debugger)
             else executeScript(store, current, steps, initial)
@@ -402,7 +413,7 @@ class RunnerActivity : LocalizedActivity() {
 
     private fun console(command: String, remote: Boolean): String {
         val current = app
-        if (current?.debuggable != true || !host.developerTools.value.scriptDebugger) return ConsoleDenied
+        if (current == null || !ConsolePolicy.active(host.developerTools.value.scriptDebugger, current.debuggable)) return ConsoleDenied
         val parts = command.trim().split(Regex("\\s+"), limit = 2)
         val argument = parts.getOrNull(1).orEmpty()
         val verb = parts.first().lowercase(java.util.Locale.ROOT)
@@ -552,10 +563,23 @@ class RunnerActivity : LocalizedActivity() {
     private data class Pending(val action: NativeAction, val target: String?)
 }
 
+/** Share of the runner column that the expanded debug console keeps. */
+private const val ConsoleWeight = 0.42f
+
 @Composable
 private fun OperationStatus(message: String) {
-    Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    ) {
+        Text(
+            message,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
 }
 
 private val NativeAction.category: String

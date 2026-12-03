@@ -7,9 +7,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
-val releaseVersion = "3.2.1"
-val testVersion = "0.$releaseVersion".removeSuffix(".0")
-val distributionCertificate = "1d4dc634e31e48f586628623f2cbbb39f349317506b63169f174371f9b610453"
+val releaseVersion = "3.3.0"
+
+// Test builds are named "<0.>release" with a trailing ".0" component dropped:
+// 3.3.0 -> 0.3.3, 3.2.1 -> 0.3.2.1. Everything on the 0.x line is a test build.
+val testVersion = "0." + releaseVersion.removeSuffix(".0")
+val distributionCertificate = "5f63f3d2a5903f6ff10133b62fd06a764d584208459b2fc4453b88c4433bb670"
 val distributionKeyAlias = "integapp-release"
 val distributionPassword = providers.environmentVariable("INTEGAPP_SIGNING_PASSWORD")
 val distributionKeystore = providers.gradleProperty("integappSigningKeystore").orNull?.let { path ->
@@ -25,7 +28,7 @@ val distributionKeystore = providers.gradleProperty("integappSigningKeystore").o
     val fingerprint = MessageDigest.getInstance("SHA-256")
         .digest(certificate.encoded).joinToString("") { "%02x".format(it) }
     check(fingerprint == distributionCertificate && keystore.isKeyEntry(distributionKeyAlias)) {
-        "IntegApp signing key does not match the official certificate used starting with 3.2.1."
+        "IntegApp signing key does not match the official certificate used starting with 0.3.3."
     }
     keyFile
 }
@@ -38,7 +41,7 @@ android {
         applicationId = "io.integapp.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
+        versionCode = 18
         versionName = testVersion
     }
 

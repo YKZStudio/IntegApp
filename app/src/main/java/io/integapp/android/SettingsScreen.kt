@@ -2,6 +2,7 @@ package io.integapp.android
 
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -53,6 +55,7 @@ internal fun SettingsScreen(
     onLanguage: (AppLanguage) -> Unit,
     onOpenDeveloper: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val appearance by host.appearance.collectAsState()
     val accent by host.accent.collectAsState()
     val developerMode by host.developerMode.collectAsState()
@@ -63,10 +66,10 @@ internal fun SettingsScreen(
     var showDeveloperNotice by rememberSaveable { mutableStateOf(false) }
     var chooseColor by rememberSaveable { mutableStateOf(false) }
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 108.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineLarge)
+        PageHeader(title = stringResource(R.string.settings), kicker = versionKicker())
         SettingsPanel(stringResource(R.string.settings_language)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppLanguage.entries.forEach { option ->
@@ -88,21 +91,29 @@ internal fun SettingsScreen(
                     )
                 }
             }
-            Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
+            Hairline()
+            Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeColor.entries.filter { it != ThemeColor.Wallpaper || Build.VERSION.SDK_INT >= 31 }.forEach { option ->
-                    FilterChip(selected = accent == option, onClick = { if (option == ThemeColor.Custom) chooseColor = true else host.setAccent(option) },
+                    FilterChip(
+                        selected = accent == option,
+                        onClick = { if (option == ThemeColor.Custom) chooseColor = true else host.setAccent(option) },
                         label = { Text(stringResource(option.label)) },
                         leadingIcon = (if (option == ThemeColor.Custom) custom else option.swatch)?.let { swatch ->
-                            { Spacer(Modifier.size(16.dp).background(swatch, CircleShape)) }
+                            { Spacer(Modifier.size(14.dp).background(swatch, CircleShape)) }
                         })
                 }
             }
         }
         SettingsPanel(stringResource(R.string.settings_services)) {
-            Text(stringResource(R.string.settings_service_help))
+            Text(
+                stringResource(R.string.settings_service_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
+            )
             Service.entries.forEach { service ->
                 val state = services[service] ?: ServiceState.Checking
+                Hairline()
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -110,15 +121,16 @@ internal fun SettingsScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(service.label, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(state.label), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(state.label), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     when (state) {
                         ServiceState.PermissionNeeded -> FilledTonalButton({ onRequest(service) }) { Text(stringResource(R.string.settings_request)) }
                         ServiceState.Unavailable -> TextButton({ onManager(service) }) { Text(stringResource(R.string.settings_open_service)) }
-                        else -> Unit
+                        else -> MetaChip(stringResource(state.label), container = colors.tertiaryContainer, content = colors.onTertiaryContainer)
                     }
                 }
             }
+            Hairline()
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -126,15 +138,17 @@ internal fun SettingsScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("Root", style = MaterialTheme.typography.titleMedium)
-                    if (rootBusy) Text(stringResource(R.string.settings_checking_root))
-                    Text(stringResource(R.string.settings_root_help), style = MaterialTheme.typography.bodySmall)
+                    if (rootBusy) Text(stringResource(R.string.settings_checking_root), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_root_help), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
                 Switch(root, onRoot, enabled = !rootBusy,
                     modifier = Modifier.semantics { contentDescription = "Root" })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onRefresh) { Text(stringResource(R.string.settings_refresh)) }
-                statusMessage?.let { Text(it.resolve(), style = MaterialTheme.typography.bodySmall) }
+                statusMessage?.let {
+                    Text(it.resolve(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
             }
         }
         ModulesPanel(modules, onImportModule)
@@ -148,23 +162,30 @@ internal fun SettingsScreen(
             },
             enabled = !developerMode,
             modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(20.dp)
+            color = colors.surfaceContainerLow,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
             Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.padding(horizontal = 18.dp, vertical = 15.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.settings_version), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                val version = BuildConfig.VERSION_NAME
-                val versionLabel = if (version.startsWith("0.")) {
-                    stringResource(R.string.settings_version_test, version)
-                } else {
-                    version
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Kicker(stringResource(R.string.settings_version))
+                    Text(
+                        BuildVersion.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
-                Text(versionLabel, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (BuildVersion.isTest) {
+                    MetaChip(
+                        stringResource(R.string.version_test_short),
+                        container = colors.primaryContainer,
+                        content = colors.onPrimaryContainer
+                    )
+                }
             }
         }
     }

@@ -4,7 +4,7 @@
 
 ## Build and sign
 
-Use JDK 17 and Android SDK Platform 36. Open the project in Android Studio or run from the repository root.
+Use JDK 17 or newer and Android SDK Platform 36. Open the project in Android Studio or run from the repository root.
 
 ```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
@@ -12,7 +12,13 @@ Use JDK 17 and Android SDK Platform 36. Open the project in Android Studio or ru
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
 
-Official APKs from 3.2.1 onward use a new signing certificate because the previous signing key was lost. Android requires users of 3.2.0 or earlier to uninstall the old version before installing 3.2.1. Uninstalling removes IntegApp's local data.
+Official APKs from 0.3.3 onward use a new signing certificate. It replaces the certificate used by 3.2.1, so Android cannot upgrade a 3.2.1 or older install in place: keep your `.integapp` packages, export data where the integrated app supports it, uninstall the old IntegApp, install the new build, and import the packages again. Uninstalling removes IntegApp's local data, including settings and installed integrated apps.
+
+The current certificate fingerprint (SHA-256 of the DER certificate) is:
+
+```text
+5F:63:F3:D2:A5:90:3F:6F:F1:01:33:B6:2F:D0:6A:76:4D:58:42:08:45:9B:2F:C4:45:3B:88:C4:43:3B:B6:70
+```
 
 For an official build, use the private PKCS #12 keystore with the `integapp-release` entry. Set `INTEGAPP_SIGNING_PASSWORD` securely in the environment, then build with:
 
@@ -20,13 +26,13 @@ For an official build, use the private PKCS #12 keystore with the `integapp-rele
 ./gradlew :app:assembleDebug -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
 ```
 
-The build checks the signing entry and certificate fingerprint. Keep the keystore and its password in secure backups for future releases. A build without the keystore argument uses your local Android debug key.
+The build checks the signing entry and compares its fingerprint with the certificate above. Keep the keystore and its password in secure backups for future releases. A build without the keystore argument uses your local Android debug key.
 
 ## Publish a release
 
-Set the three-part base version in `app/build.gradle.kts` and increase Android's `versionCode` for each published APK. Test builds prepend `0.` and omit a zero patch component. For example, `3.2.0` becomes `0.3.2` and `3.2.1` becomes `0.3.2.1`.
+Set the three-part base version in `app/build.gradle.kts` and increase Android's `versionCode` for each published APK. Test builds prepend `0.` and omit a zero patch component. For example, `3.3.0` becomes `0.3.3` and `3.2.1` becomes `0.3.2.1`.
 
-Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.3.2.1-debug.apk` on `distribution/v0.3.2.1`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk`, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
+Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.3.3-debug.apk` on `distribution/v0.3.3`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk`, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
 
 ## Android 12 emulator
 

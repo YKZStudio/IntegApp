@@ -13,45 +13,50 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -72,13 +77,16 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,7 +99,6 @@ private sealed class LibraryPage(val position: Int) {
     data object Settings : LibraryPage(4)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryScreen(
     model: LibraryModel,
@@ -138,102 +145,77 @@ internal fun LibraryScreen(
         if (tab != "apps") tab = "apps" else selected = null
     }
 
-    Scaffold(
-        bottomBar = {
-            AnimatedVisibility(
-                visible = destination !is LibraryPage.Details,
-                enter = expandVertically(animationSpec = tween(200.scaled(tools.transitionScale))) + fadeIn(tween(150.scaled(tools.transitionScale))),
-                exit = shrinkVertically(animationSpec = tween(160.scaled(tools.transitionScale))) + fadeOut(tween(120.scaled(tools.transitionScale))),
-                label = "Navigation bar"
-            ) {
-                NavigationBar(modifier = Modifier.layoutOutline(guides = true)) {
-                    NavigationBarItem(
-                        selected = destination == LibraryPage.Apps,
-                        onClick = { tab = "apps"; selected = null },
-                        icon = { Icon(Icons.Filled.Home, null) },
-                        label = { Text(stringResource(R.string.apps)) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        AnimatedContent(
+            targetState = destination,
+            modifier = Modifier.fillMaxSize().widthIn(max = 640.dp),
+            transitionSpec = {
+                val direction = if (targetState.position > initialState.position) 1 else -1
+                val enter = fadeIn(tween(180.scaled(tools.transitionScale), delayMillis = 30.scaled(tools.transitionScale))) +
+                    slideInHorizontally(tween(230.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { direction * it / 22 }
+                val exit = fadeOut(tween(105.scaled(tools.transitionScale))) +
+                    slideOutHorizontally(tween(160.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { -direction * it / 30 }
+                enter togetherWith exit
+            },
+            label = "Main pages"
+        ) { page ->
+            val screen = Modifier.fillMaxSize().then(
+                if (page == destination) Modifier
+                else Modifier.semantics { hideFromAccessibility() }
+            )
+            when (page) {
+                LibraryPage.Catalog -> savedPages.SaveableStateProvider("catalog") { CatalogScreen(model, onCatalogImport, screen) }
+                LibraryPage.Developer -> savedPages.SaveableStateProvider("logs") { DeveloperScreen(model, screen) }
+                LibraryPage.Settings -> savedPages.SaveableStateProvider("settings") { settings(screen) { tab = "logs"; selected = null } }
+                LibraryPage.Apps -> savedPages.SaveableStateProvider("library") {
+                    LibraryHome(
+                        model.apps, model.busy, onImport, customization,
+                        onDetails = { selected = it.instance },
+                        onOpen = onOpen,
+                        modifier = screen
                     )
-                    if (!customization.hideCatalog) {
-                        NavigationBarItem(
-                            selected = destination == LibraryPage.Catalog,
-                            onClick = { tab = "catalog"; selected = null },
-                            icon = { Icon(Icons.AutoMirrored.Filled.List, null) },
-                            label = { Text(stringResource(R.string.catalog)) }
-                        )
+                }
+                is LibraryPage.Details -> {
+                    val current = page.app
+                    val grants = remember(current, model.authorizationRevision) { model.store.grants(current) }
+                    val systemGrants = remember(current, model.authorizationRevision, model.services) {
+                        current.permissions.associateWith(systemGranted)
                     }
-                    if (developerMode) {
-                        NavigationBarItem(
-                            selected = destination == LibraryPage.Developer,
-                            onClick = { tab = "logs"; selected = null },
-                            icon = { Icon(Icons.Filled.Build, null) },
-                            label = { Text(stringResource(R.string.developer_tab)) }
-                        )
-                    }
-                    NavigationBarItem(
-                        selected = destination == LibraryPage.Settings,
-                        onClick = { tab = "settings"; selected = null },
-                        icon = { Icon(Icons.Filled.Settings, null) },
-                        label = { Text(stringResource(R.string.settings)) }
+                    AppDetails(
+                        current, grants, systemGrants, model.busy,
+                        onOpen = { onOpen(current) }, onPin = { onPin(current) },
+                        onGrant = { permission, allowed -> onGrant(current, permission, allowed) },
+                        onSystemSettings = onSystemSettings,
+                        onServiceSettings = { tab = "settings" },
+                        onRemove = { confirmRemoval = true },
+                        modifier = screen
                     )
                 }
             }
-        },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier.fillMaxSize().layoutOutline(guides = true).padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+        }
+        if (model.busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+        }
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp, start = 16.dp, end = 16.dp)
+        )
+        AnimatedVisibility(
+            visible = destination !is LibraryPage.Details,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+            enter = fadeIn(tween(160.scaled(tools.transitionScale))) + expandVertically(tween(200.scaled(tools.transitionScale))),
+            exit = shrinkVertically(tween(140.scaled(tools.transitionScale))) + fadeOut(tween(100.scaled(tools.transitionScale))),
+            label = "Navigation bar"
         ) {
-            AnimatedContent(
-                targetState = destination,
-                modifier = Modifier.widthIn(max = 640.dp).fillMaxSize().clipToBounds(),
-                transitionSpec = {
-                    val direction = if (targetState.position > initialState.position) 1 else -1
-                    val enter = fadeIn(tween(180.scaled(tools.transitionScale), delayMillis = 30.scaled(tools.transitionScale))) +
-                        slideInHorizontally(tween(230.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { direction * it / 18 }
-                    val exit = fadeOut(tween(105.scaled(tools.transitionScale))) +
-                        slideOutHorizontally(tween(160.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { -direction * it / 28 }
-                    enter togetherWith exit
-                },
-                label = "Main pages"
-            ) { page ->
-                val screen = Modifier.fillMaxSize().then(
-                    if (page == destination) Modifier
-                    else Modifier.semantics { hideFromAccessibility() }
-                )
-                when (page) {
-                    LibraryPage.Catalog -> savedPages.SaveableStateProvider("catalog") { CatalogScreen(model, onCatalogImport, screen) }
-                    LibraryPage.Developer -> savedPages.SaveableStateProvider("logs") { DeveloperScreen(model, screen) }
-                    LibraryPage.Settings -> savedPages.SaveableStateProvider("settings") { settings(screen) { tab = "logs"; selected = null } }
-                    LibraryPage.Apps -> savedPages.SaveableStateProvider("library") {
-                        LibraryHome(
-                            model.apps, model.busy, onImport, customization,
-                            onDetails = { selected = it.instance },
-                            onOpen = onOpen,
-                            modifier = screen
-                        )
-                    }
-                    is LibraryPage.Details -> {
-                        val current = page.app
-                        val grants = remember(current, model.authorizationRevision) { model.store.grants(current) }
-                        val systemGrants = remember(current, model.authorizationRevision, model.services) {
-                            current.permissions.associateWith(systemGranted)
-                        }
-                        AppDetails(
-                            current, grants, systemGrants, model.busy,
-                            onOpen = { onOpen(current) }, onPin = { onPin(current) },
-                            onGrant = { permission, allowed -> onGrant(current, permission, allowed) },
-                            onSystemSettings = onSystemSettings,
-                            onServiceSettings = { tab = "settings" },
-                            onRemove = { confirmRemoval = true },
-                            modifier = screen
-                        )
-                    }
-                }
-            }
-            if (model.busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
-            }
+            NavigationCapsule(
+                destination = destination,
+                showCatalog = !customization.hideCatalog,
+                showDeveloper = developerMode,
+                onApps = { tab = "apps"; selected = null },
+                onCatalog = { tab = "catalog"; selected = null },
+                onDeveloper = { tab = "logs"; selected = null },
+                onSettings = { tab = "settings"; selected = null }
+            )
         }
     }
 
@@ -255,7 +237,61 @@ internal fun LibraryScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NavigationCapsule(
+    destination: LibraryPage,
+    showCatalog: Boolean,
+    showDeveloper: Boolean,
+    onApps: () -> Unit,
+    onCatalog: () -> Unit,
+    onDeveloper: () -> Unit,
+    onSettings: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = colors.surfaceContainerHigh,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            Modifier.padding(horizontal = 8.dp, vertical = 7.dp).layoutOutline(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            NavigationPill(destination == LibraryPage.Apps, Icons.Filled.Home, stringResource(R.string.apps), onApps)
+            if (showCatalog) {
+                NavigationPill(destination == LibraryPage.Catalog, Icons.AutoMirrored.Filled.List, stringResource(R.string.catalog), onCatalog)
+            }
+            if (showDeveloper) {
+                NavigationPill(destination == LibraryPage.Developer, Icons.Filled.Build, stringResource(R.string.developer_tab), onDeveloper)
+            }
+            NavigationPill(destination == LibraryPage.Settings, Icons.Filled.Settings, stringResource(R.string.settings), onSettings)
+        }
+    }
+}
+
+@Composable
+private fun NavigationPill(selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(19.dp),
+        color = if (selected) colors.primaryContainer else Color.Transparent,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    ) {
+        Row(
+            Modifier.padding(horizontal = if (selected) 15.dp else 13.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(icon, null, Modifier.size(19.dp))
+            if (selected) {
+                Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 private fun LibraryHome(
     apps: List<MiniApp>,
@@ -274,102 +310,104 @@ private fun LibraryHome(
     }
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 110.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "heading") {
-            Surface(
-                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 32.dp, bottomEnd = 48.dp),
-                color = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            customization.homeTitle ?: stringResource(R.string.home_title), style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = colors.tertiaryContainer,
-                            contentColor = colors.onTertiaryContainer
-                        ) {
-                            Text(
-                                stringResource(R.string.home_installed_count, apps.size),
-                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                    Button(
-                        onClick = onImport,
-                        shapes = ButtonDefaults.shapes(),
-                        enabled = !busy,
-                        modifier = Modifier.padding(top = 3.dp).height(52.dp)
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text(stringResource(R.string.home_import), Modifier.padding(start = 8.dp))
-                    }
-
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                PageHeader(
+                    title = customization.homeTitle ?: stringResource(R.string.home_title),
+                    kicker = versionKicker(),
+                    subtitle = stringResource(R.string.home_installed_count, apps.size)
+                )
+                Button(
+                    onClick = onImport,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Text(stringResource(R.string.home_import), Modifier.padding(start = 8.dp))
                 }
+            }
+        }
+
+        if (apps.isNotEmpty()) {
+            item(key = "search") {
+                OutlinedTextField(
+                    query,
+                    { query = it.take(100) },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.home_search)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(19.dp)) },
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
         if (apps.isEmpty()) {
             item(key = "empty") {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
-                    shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.home_empty), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(if (customization.hideCatalog) R.string.home_empty_local else R.string.home_empty_help), color = colors.onSurfaceVariant)
-                    }
-                }
+                EmptyNote(
+                    title = stringResource(R.string.home_empty),
+                    body = stringResource(if (customization.hideCatalog) R.string.home_empty_local else R.string.home_empty_help)
+                )
+            }
+        } else if (visibleApps.isEmpty()) {
+            item(key = "no-match") {
+                EmptyNote(stringResource(R.string.home_no_results), null)
             }
         } else {
-            item(key = "search") {
-                OutlinedTextField(query, { query = it.take(100) }, singleLine = true,
-                    label = { Text(stringResource(R.string.home_search)) }, modifier = Modifier.fillMaxWidth())
-            }
-            if (visibleApps.isEmpty()) item(key = "no-match") { Text(stringResource(R.string.home_no_results)) }
+            item(key = "label") { SectionLabel(stringResource(R.string.apps)) }
             items(visibleApps, key = { it.instance }) { app ->
-                Card(
-                    onClick = { onOpen(app) },
-                    enabled = !busy,
-                    shape = RoundedCornerShape(30.dp),
-                    colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
-                    modifier = Modifier.fillMaxWidth().animateItem()
-                ) {
-                    Row(
-                        Modifier.padding(start = 17.dp, end = 15.dp, top = 17.dp, bottom = 17.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        AppMark(app, 54)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(app.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (app.description.isEmpty()) stringResource(R.string.app_version, app.version) else app.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        FilledTonalIconButton(onClick = { onDetails(app) }, enabled = !busy) {
-                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.home_app_settings, app.name))
-                        }
-                    }
-                }
+                AppRow(app, busy, onOpen = { onOpen(app) }, onDetails = { onDetails(app) })
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AppRow(app: MiniApp, busy: Boolean, onOpen: () -> Unit, onDetails: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = { if (!busy) onOpen() },
+        enabled = !busy,
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 8.dp, top = 13.dp, bottom = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            AppMark(app, 46)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(app.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MetaChip("v${app.version}", mono = true)
+                    if (app.description.isNotEmpty()) {
+                        Text(
+                            app.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onDetails, enabled = !busy) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.home_app_settings, app.name),
+                    tint = colors.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun AppDetails(
     app: MiniApp,
@@ -386,31 +424,37 @@ private fun AppDetails(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(28.dp),
             color = colors.primaryContainer,
             contentColor = colors.onPrimaryContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                    AppMark(app, 64)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(app.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.app_version, app.version), style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    AppMark(app, 56)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(app.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MetaChip("v${app.version}", container = colors.primary, content = colors.onPrimary, mono = true)
+                            if (!app.isNative) {
+                                MetaChip(stringResource(R.string.app_legacy), container = colors.errorContainer, content = colors.onErrorContainer)
+                            }
+                        }
                     }
                 }
-                if (app.description.isNotEmpty()) Text(app.description)
-                if (!app.isNative) Text(stringResource(R.string.app_legacy))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onOpen, shapes = ButtonDefaults.shapes(), enabled = !busy, modifier = Modifier.weight(1f)) {
+                if (app.description.isNotEmpty()) {
+                    Text(app.description, style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Button(onClick = onOpen, enabled = !busy, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
                         Text(stringResource(R.string.open), Modifier.padding(start = 5.dp))
                     }
-                    FilledTonalButton(onClick = onPin, enabled = !busy && app.isNative, modifier = Modifier.weight(1.35f)) {
+                    FilledTonalButton(onClick = onPin, enabled = !busy && app.isNative, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Home, null, Modifier.size(18.dp))
                         Text(stringResource(R.string.app_pin), Modifier.padding(start = 5.dp))
                     }
@@ -418,28 +462,22 @@ private fun AppDetails(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.app_permissions), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            if (app.permissions.isEmpty()) {
-                Text(stringResource(R.string.app_no_permissions), color = colors.onSurfaceVariant)
-            }
-            Capability.entries.filter { it in app.permissions }.forEach { permission ->
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = colors.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        val enabled = permission in grants
-                        val blockedBySystem = enabled && systemGrants[permission] != true
-                        val permissionLabel = stringResource(permission.label)
+        SectionLabel(stringResource(R.string.app_permissions))
+        if (app.permissions.isEmpty()) {
+            EmptyNote(stringResource(R.string.app_no_permissions), null)
+        }
+        val granted = Capability.entries.filter { it in app.permissions }
+        if (granted.isNotEmpty()) {
+            SurfaceCard {
+                granted.forEachIndexed { index, permission ->
+                    if (index > 0) Hairline()
+                    val enabled = permission in grants
+                    val blockedBySystem = enabled && systemGrants[permission] != true
+                    val permissionLabel = stringResource(permission.label)
                     val isService = Service.entries.any { it.capability == permission }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(permissionLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(permissionLabel, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 when {
                                     !blockedBySystem -> stringResource(permission.description)
@@ -448,7 +486,7 @@ private fun AppDetails(
                                     else -> stringResource(R.string.app_permission_unavailable)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant
+                                color = if (blockedBySystem) colors.error else colors.onSurfaceVariant
                             )
                         }
                         Switch(
@@ -460,24 +498,33 @@ private fun AppDetails(
                     }
                 }
             }
-            if (grants.any { it in setOf(Capability.Camera, Capability.Notifications) && systemGrants[it] != true }) {
-                TextButton(onClick = onSystemSettings) {
-                    Icon(Icons.Filled.Settings, null, Modifier.size(18.dp))
-                    Text(stringResource(R.string.app_open_android_settings), Modifier.padding(start = 7.dp))
-                }
+        }
+        if (grants.any { it in setOf(Capability.Camera, Capability.Notifications) && systemGrants[it] != true }) {
+            TextButton(onClick = onSystemSettings) {
+                Icon(Icons.Filled.Settings, null, Modifier.size(17.dp))
+                Text(stringResource(R.string.app_open_android_settings), Modifier.padding(start = 7.dp))
             }
         }
-
         if (app.permissions.any { it in setOf(Capability.Shizuku, Capability.Dhizuku, Capability.Root) && systemGrants[it] != true }) {
             TextButton(onClick = onServiceSettings) { Text(stringResource(R.string.app_open_service_settings)) }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                app.id, color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f)
-            )
+        SectionLabel(stringResource(R.string.app_about))
+        SurfaceCard {
+            KeyValueRow(stringResource(R.string.app_id), app.id)
+            Hairline()
+            KeyValueRow(stringResource(R.string.app_version_label), app.version)
+            Hairline()
+            KeyValueRow(stringResource(R.string.app_package_format), app.format.toString())
+            Hairline()
+            KeyValueRow(stringResource(R.string.app_debuggable), stringResource(
+                if (app.debuggable) R.string.app_debuggable_allowed else R.string.app_debuggable_denied
+            ))
+        }
+
+        SectionLabel(stringResource(R.string.app_danger_zone))
+        SurfaceCard {
+            Text(stringResource(R.string.app_remove_help), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             TextButton(onClick = onRemove, enabled = !busy) {
                 Icon(Icons.Filled.Delete, null, Modifier.size(18.dp), tint = colors.error)
                 Text(stringResource(R.string.uninstall), Modifier.padding(start = 6.dp), color = colors.error)
@@ -490,7 +537,7 @@ private fun AppDetails(
 internal fun AppMark(app: MiniApp, size: Int) {
     val colors = MaterialTheme.colorScheme
     val icon = remember(app.instance) { app.iconFile?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
-    val shape = RoundedCornerShape((size * 0.35).dp)
+    val shape = RoundedCornerShape((size * 0.34).dp)
     if (icon != null) {
         Image(icon, contentDescription = null, modifier = Modifier.size(size.dp).clip(shape))
     } else {
@@ -503,7 +550,11 @@ internal fun AppMark(app: MiniApp, size: Int) {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 val end = app.name.offsetByCodePoints(0, 1)
-                Text(app.name.substring(0, end), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    app.name.substring(0, end),
+                    style = if (size >= 52) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }

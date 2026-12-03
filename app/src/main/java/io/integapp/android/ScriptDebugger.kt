@@ -183,3 +183,17 @@ internal suspend fun debugScript(
         debugger.end()
     }
 }
+
+/**
+ * One place decides whether the debug console exists and whether it may act.
+ *
+ * Mounting and acting are separate on purpose: the pane is mounted as soon as
+ * interactive debugging is on, so the user always sees the console and the reason it
+ * is unavailable, instead of an empty screen that looks broken.
+ */
+internal object ConsolePolicy {
+    fun mounted(interactiveDebugging: Boolean): Boolean = interactiveDebugging
+
+    fun active(interactiveDebugging: Boolean, appDebuggable: Boolean): Boolean =
+        interactiveDebugging && appDebuggable
+}
