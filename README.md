@@ -1,9 +1,9 @@
 # IntegApp
 
-[![Download APK](https://img.shields.io/badge/Download-APK-2E7D32?style=for-the-badge&logo=android&logoColor=white)](https://github.com/YKZStudio/IntegApp/releases/latest/download/IntegApp.apk)
+[![Download test APK](https://img.shields.io/badge/Download-Test%20APK-2E7D32?style=for-the-badge&logo=android&logoColor=white)](https://github.com/YKZStudio/IntegApp/releases)
 
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](docs/USER-GUIDE.md)
-[![Latest release](https://img.shields.io/github/v/release/YKZStudio/IntegApp?label=release)](https://github.com/YKZStudio/IntegApp/releases/latest)
+[![Current test version](https://img.shields.io/github/v/release/YKZStudio/IntegApp?include_prereleases&sort=date&filter=v0.*&label=test%20build)](https://github.com/YKZStudio/IntegApp/releases)
 [![GitHub stars](https://img.shields.io/github/stars/YKZStudio/IntegApp)](https://github.com/YKZStudio/IntegApp/stargazers)
 [![Total downloads](https://img.shields.io/github/downloads/YKZStudio/IntegApp/total)](https://github.com/YKZStudio/IntegApp/releases)
 
@@ -11,7 +11,7 @@
 
 IntegApp is an Android host for `.integapp` packages. It renders declarative layouts as native Jetpack Compose screens with Material 3 Expressive and lets you manage permissions for each integrated app.
 
-Install the APK, then open **Apps → Import app package** to install a local package, or import a catalog from **Software Library**.
+Download `IntegApp.apk` from the current test build's **Assets**. After installing it, open **Apps → Import app package** to install a local package, or import a catalog from **Software Library**.
 
 | Documentation | |
 | --- | --- |

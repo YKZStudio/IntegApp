@@ -4,7 +4,7 @@
 
 ## Install and open integrated apps
 
-1. Install IntegApp on Android 8.0 or later from the [latest release](https://github.com/YKZStudio/IntegApp/releases/latest).
+1. Open the [releases page](https://github.com/YKZStudio/IntegApp/releases) and download `IntegApp.apk` from the current test build's **Assets**. Install it on Android 8.0 or later.
 2. In **Apps**, choose **Import app package** and select a local `.integapp` file.
 3. Review the package version, permissions, license, download size, and any installation options. Accept the license when the package includes one, then confirm. IntegApp verifies the size and SHA-256 of every selected download before completing the installation. If installation fails, temporary files are cleaned up.
 4. Search the list of integrated apps by name or package ID. Tap a card to open the app and use Android Back to leave it. Tap the gear to manage permissions or add a home-screen shortcut. Uninstallation removes the app's local data and disables its shortcuts.

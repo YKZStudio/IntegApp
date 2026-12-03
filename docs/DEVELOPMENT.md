@@ -24,7 +24,9 @@ The build checks the signing entry and certificate fingerprint. Keep the keystor
 
 ## Publish a release
 
-On branch `distribution/vX.Y.Z`, include the signed `IntegApp-X.Y.Z-debug.apk`, its checksum in `.release/SHA256SUMS`, and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The release workflow combines both into the GitHub description and uploads the APK as `IntegApp.apk`, which is the file the README download button points to. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
+Set the three-part base version in `app/build.gradle.kts` and increase Android's `versionCode` for each published APK. Test builds prepend `0.` and omit a zero patch component. For example, `3.2.0` becomes `0.3.2` and `3.2.1` becomes `0.3.2.1`.
+
+Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.3.2.1-debug.apk` on `distribution/v0.3.2.1`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk`, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
 
 ## Android 12 emulator
 

@@ -279,6 +279,7 @@
     <string name="settings_services">系统服务</string>
     <string name="settings_theme">主题色</string>
     <string name="settings_version">版本号</string>
+    <string name="settings_version_test">%1$s（测试版）</string>
     <string name="shortcut_confirm">请在桌面弹窗中确认添加。</string>
     <string name="shortcut_exists">桌面已有此应用的快捷方式。</string>
     <string name="shortcut_not_supported">当前桌面不支持固定快捷方式。</string>
