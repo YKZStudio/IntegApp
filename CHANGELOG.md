@@ -8,6 +8,9 @@
 - Rebuilt the debug console as a collapsible pane pinned to the bottom of every integrated app. It is now a weighted column child, so enabling Dynamic debugging always produces a visible console instead of a pane that could be measured away; the header reports Idle, Running, or Paused, and developer logs record `Console mounted` for each launch.
 - Added `ConsolePolicy` and version-name unit tests that lock both behaviours down.
 - Official APK now uses a new signing certificate (fingerprint in the development guide). Upgrading from 3.2.1 or earlier requires uninstalling the old version, which removes IntegApp's local data.
+- Fixed the header running under the status bar, and the extra page lift when the keyboard opens (insets were applied twice and activities relied on the platform default input mode; both now use safe drawing insets with `adjustResize`).
+- Replaced the warm paper tint with a neutral grey-white palette and enlarged the floating navigation dock.
+- The About panel now shows the installed launcher icon.
 - Test builds continue to use the `0.` version line, are labelled as test builds in the app, in Android app info, and on GitHub Releases, and are published as prereleases.
 
 ## 0.3.2.1
