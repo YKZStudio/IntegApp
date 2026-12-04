@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -145,7 +145,10 @@ internal fun LibraryScreen(
         if (tab != "apps") tab = "apps" else selected = null
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        Modifier.fillMaxSize().safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
         AnimatedContent(
             targetState = destination,
             modifier = Modifier.fillMaxSize().widthIn(max = 640.dp),
@@ -198,11 +201,11 @@ internal fun LibraryScreen(
         }
         SnackbarHost(
             snackbar,
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp, start = 16.dp, end = 16.dp)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp, start = 16.dp, end = 16.dp)
         )
         AnimatedVisibility(
             visible = destination !is LibraryPage.Details,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
             enter = fadeIn(tween(160.scaled(tools.transitionScale))) + expandVertically(tween(200.scaled(tools.transitionScale))),
             exit = shrinkVertically(tween(140.scaled(tools.transitionScale))) + fadeOut(tween(100.scaled(tools.transitionScale))),
             label = "Navigation bar"
@@ -249,14 +252,15 @@ private fun NavigationCapsule(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(30.dp),
         color = colors.surfaceContainerHigh,
         border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 6.dp
+        shadowElevation = 8.dp
     ) {
         Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 7.dp).layoutOutline(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier.padding(horizontal = 11.dp, vertical = 9.dp).layoutOutline(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             NavigationPill(destination == LibraryPage.Apps, Icons.Filled.Home, stringResource(R.string.apps), onApps)
             if (showCatalog) {
@@ -275,18 +279,18 @@ private fun NavigationPill(selected: Boolean, icon: ImageVector, label: String, 
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(19.dp),
+        shape = RoundedCornerShape(23.dp),
         color = if (selected) colors.primaryContainer else Color.Transparent,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
     ) {
         Row(
-            Modifier.padding(horizontal = if (selected) 15.dp else 13.dp, vertical = 9.dp),
+            Modifier.padding(horizontal = if (selected) 17.dp else 15.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(icon, null, Modifier.size(19.dp))
+            Icon(icon, null, Modifier.size(22.dp))
             if (selected) {
-                Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
         }
     }
@@ -310,7 +314,7 @@ private fun LibraryHome(
     }
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "heading") {

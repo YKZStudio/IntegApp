@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -23,7 +22,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ContentPage(body: @Composable (Modifier) -> Unit) {
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+        // safeDrawing already carries the IME inset; adding imePadding() here applied the
+        // keyboard height twice and pushed the page up by the wrong distance.
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             body(
                 Modifier.widthIn(max = 640.dp).fillMaxSize()
                     .layoutOutline(20.dp, 12.dp, guides = true)

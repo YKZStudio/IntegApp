@@ -69,7 +69,7 @@ internal fun CatalogScreen(model: LibraryModel, onPick: () -> Unit, modifier: Mo
 
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         item(key = "header") {

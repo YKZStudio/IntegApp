@@ -66,7 +66,7 @@ internal fun SettingsScreen(
     var showDeveloperNotice by rememberSaveable { mutableStateOf(false) }
     var chooseColor by rememberSaveable { mutableStateOf(false) }
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 108.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader(title = stringResource(R.string.settings), kicker = versionKicker())

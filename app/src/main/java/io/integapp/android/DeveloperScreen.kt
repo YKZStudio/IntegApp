@@ -102,7 +102,7 @@ internal fun DeveloperScreen(model: LibraryModel, modifier: Modifier) {
     }
 
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 108.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         PageHeader(title = stringResource(R.string.developer_tab), kicker = versionKicker())
