@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 0.3.3.1
+
+- The dock no longer jumps between frames when switching tabs: the selected pill tweens its colour, content colour, and icon scale, the label grows out of the icon, padding no longer changes with selection, and the capsule simply stretches to its new width once.
+- Page switches drop the 30 ms entry delay and shorten the horizontal travel, so the transition starts on the frame of the tap.
+- Fixed text that does not set an explicit colour (page titles and list headings) rendering black on the dark background: the theme root now provides the page colour and default content colour.
+- Window backgrounds now match the palettes, so cold starts and dark-mode switches no longer flash the old purple-tinted background.
+
 ## 0.3.3
 
 - Redesigned the interface: paper-and-ink surfaces with hairline cards, a floating navigation capsule, a new app list, rebuilt app details, catalog, settings, and about panels, and a monospaced metadata voice.

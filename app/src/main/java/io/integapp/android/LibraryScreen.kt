@@ -3,6 +3,9 @@ package io.integapp.android
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,6 +15,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -29,6 +33,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -81,6 +86,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -153,11 +159,14 @@ internal fun LibraryScreen(
             targetState = destination,
             modifier = Modifier.fillMaxSize().widthIn(max = 640.dp),
             transitionSpec = {
+                // No entry delay: the incoming page has to start blending on the same
+                // frame as the tap, otherwise the switch reads as a stutter even when
+                // every frame is on time.
                 val direction = if (targetState.position > initialState.position) 1 else -1
-                val enter = fadeIn(tween(180.scaled(tools.transitionScale), delayMillis = 30.scaled(tools.transitionScale))) +
-                    slideInHorizontally(tween(230.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { direction * it / 22 }
-                val exit = fadeOut(tween(105.scaled(tools.transitionScale))) +
-                    slideOutHorizontally(tween(160.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { -direction * it / 30 }
+                val enter = fadeIn(tween(170.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(200.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { direction * it / 40 }
+                val exit = fadeOut(tween(90.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(150.scaled(tools.transitionScale), easing = FastOutSlowInEasing)) { -direction * it / 48 }
                 enter togetherWith exit
             },
             label = "Main pages"
@@ -274,23 +283,51 @@ private fun NavigationCapsule(
     }
 }
 
+/**
+ * One dock destination. The selection used to swap colour, padding and label in a
+ * single frame, which read as a jump: the capsule re-centred and the labels snapped.
+ * Now colour tweens, the label grows out of the icon and the padding never changes,
+ * so the only motion is the capsule widening to its new width.
+ */
 @Composable
 private fun NavigationPill(selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val easing = FastOutSlowInEasing
+    val container by animateColorAsState(
+        if (selected) colors.primaryContainer else Color.Transparent,
+        tween(190, easing = easing),
+        label = "Dock pill container"
+    )
+    val content by animateColorAsState(
+        if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        tween(190, easing = easing),
+        label = "Dock pill content"
+    )
+    val iconScale by animateFloatAsState(
+        if (selected) 1f else .92f,
+        tween(220, easing = easing),
+        label = "Dock pill icon"
+    )
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(23.dp),
-        color = if (selected) colors.primaryContainer else Color.Transparent,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+        color = container,
+        contentColor = content
     ) {
         Row(
-            Modifier.padding(horizontal = if (selected) 17.dp else 15.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, null, Modifier.size(22.dp))
-            if (selected) {
-                Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Icon(icon, null, Modifier.size(22.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
+            AnimatedVisibility(
+                visible = selected,
+                enter = fadeIn(tween(130)) + expandHorizontally(tween(220, easing = easing), expandFrom = Alignment.Start),
+                exit = fadeOut(tween(90)) + shrinkHorizontally(tween(150, easing = easing), shrinkTowards = Alignment.Start)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                }
             }
         }
     }

@@ -8,6 +8,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.darkColorScheme
@@ -16,7 +17,6 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -177,7 +177,14 @@ internal fun IntegTheme(host: HostState, allowDiagnostics: Boolean = true, conte
         motionScheme = MotionScheme.expressive()
     ) {
         CompositionLocalProvider(LocalDeveloperTools provides tools) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = windowAlpha }) {
+            // Surface paints the page and, more importantly, provides LocalContentColor.
+            // Without it every Text that does not set a colour (page titles, card
+            // headlines) fell back to black and disappeared on the dark palette.
+            Surface(
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = windowAlpha },
+                color = scheme.background,
+                contentColor = scheme.onSurface
+            ) {
                 DiagnosticSurface(tools, content)
             }
         }
