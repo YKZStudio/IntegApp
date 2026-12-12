@@ -2,6 +2,14 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 0.3.3.3
+
+- Toggling touch indicators, pointer location or redraw highlights now preserves the current page and its inputs.
+- Clean up temporary files when installation is cancelled, the review screen is closed or installation fails. Refresh the app list off the main thread after uninstalling.
+- Avoid splitting emoji when truncating long text. Script status remains visible after a console run even if the associated widget is hidden.
+- Validate catalog port numbers. The packager now rejects invalid download URLs, duplicate JSON keys and script operation names with extra whitespace.
+- Fixed a crash when rendering an icon for an empty name. The repository link now shows a message when no browser is available.
+
 ## 0.3.3.1
 
 - The dock no longer jumps between frames when switching tabs: the selected pill tweens its colour, content colour, and icon scale, the label grows out of the icon, padding no longer changes with selection, and the capsule simply stretches to its new width once.

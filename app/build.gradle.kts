@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
-val releaseVersion = "3.3.1"
+val releaseVersion = "3.3.3"
 
 // Test builds are named "<0.>release" with a trailing ".0" component dropped:
 // 3.3.0 -> 0.3.3, 3.2.1 -> 0.3.2.1. Everything on the 0.x line is a test build.
@@ -41,7 +41,7 @@ android {
         applicationId = "io.integapp.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
+        versionCode = 21
         versionName = testVersion
     }
 
