@@ -361,4 +361,5 @@
     <string name="version_test_short">test build</string>
     <string name="version_stable_short">stable</string>
     <string name="log_event_count">%1$d events</string>
+    <string name="repository_open_failed">Could not open the repository. Check that a browser is installed.</string>
 </resources>

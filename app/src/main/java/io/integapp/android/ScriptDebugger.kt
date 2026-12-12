@@ -93,7 +93,7 @@ internal class ScriptDebugger {
                 ?: if (state.pauseEachStep) "Idle. Pause on each instruction is armed." else "Idle. Continuous mode."
             "vars" -> state.pause?.fields?.entries?.joinToString("\n") { (key, value) ->
                 "$key = ${JSONObject.quote(value)}"
-            }?.take(16_000)?.ifEmpty { "No input variables." } ?: "No paused script."
+            }?.takeUtf16(16_000)?.ifEmpty { "No input variables." } ?: "No paused script."
             "get" -> {
                 val field = parts.getOrNull(1)
                 val frame = state.pause
@@ -108,7 +108,7 @@ internal class ScriptDebugger {
                 if (frame == null) "No paused script."
                 else if (args.size != 2 || key == null || key !in frame.fields) "Usage: set FIELD VALUE"
                 else {
-                    val value = args[1].take(INPUT_LIMIT)
+                    val value = args[1].takeUtf16(INPUT_LIMIT)
                     edits[key] = value
                     current.value = state.copy(pause = frame.copy(fields = frame.fields + (key to value)))
                     "$key = ${JSONObject.quote(value)}"

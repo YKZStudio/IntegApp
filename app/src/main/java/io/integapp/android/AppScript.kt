@@ -105,16 +105,16 @@ internal class ScriptRun(
         val step = steps[index++]
         when (step.op) {
             ScriptOp.SetField -> fields[step.target] = resolve(step.value)
-            ScriptOp.ReadData -> fields[step.target] = (data.opt(step.name) as? String).orEmpty().take(INPUT_LIMIT)
+            ScriptOp.ReadData -> fields[step.target] = (data.opt(step.name) as? String).orEmpty().takeUtf16(INPUT_LIMIT)
             ScriptOp.WriteData -> data.put(step.name, resolve(step.value))
             ScriptOp.RemoveData -> data.remove(step.name)
             ScriptOp.ReadOption -> fields[step.target] = store.option(app, step.name)
             ScriptOp.ReadAsset -> {
                 val file = store.dataFile(app, step.name) ?: throw PackageError(message(R.string.error_script_missing_file, step.name))
                 if (file.length() > 32 * 1024) throw PackageError(message(R.string.error_script_asset_size))
-                fields[step.target] = file.readText().take(INPUT_LIMIT)
+                fields[step.target] = file.readText().takeUtf16(INPUT_LIMIT)
             }
-            ScriptOp.Status -> status = resolve(step.value).take(400)
+            ScriptOp.Status -> status = resolve(step.value).takeUtf16(400)
             ScriptOp.IfEqual -> if (resolve(step.value) != resolve(step.other)) index += step.skip
         }
     }

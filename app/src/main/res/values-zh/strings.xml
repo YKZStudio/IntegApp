@@ -361,4 +361,5 @@
     <string name="version_test_short">测试版</string>
     <string name="version_stable_short">正式版</string>
     <string name="log_event_count">%1$d 条记录</string>
+    <string name="repository_open_failed">无法打开仓库链接，请检查是否已安装浏览器。</string>
 </resources>

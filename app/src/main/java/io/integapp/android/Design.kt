@@ -154,7 +154,7 @@ internal fun MonogramBadge(
 ) {
     Surface(Modifier.size(size.dp), shape = RoundedCornerShape((size * 0.34).dp), color = container, contentColor = content) {
         Box(contentAlignment = Alignment.Center) {
-            val end = text.offsetByCodePoints(0, minOf(1, text.length.coerceAtLeast(1)))
+            val end = text.offsetByCodePoints(0, minOf(1, text.length))
             Text(
                 if (text.isEmpty()) "·" else text.substring(0, end).uppercase(),
                 style = MaterialTheme.typography.titleMedium,

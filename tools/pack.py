@@ -52,10 +52,22 @@ def text(record, key, limit=None, optional=False):
     return value.strip()
 
 
+def read_json(path):
+    def unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key in {path.name}: {key}")
+            result[key] = value
+        return result
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+
+
 def validate_manifest(entries):
     if "manifest.json" not in entries:
         raise ValueError("manifest.json is required at the package root")
-    manifest = json.loads(entries["manifest.json"].read_text(encoding="utf-8"))
+    manifest = read_json(entries["manifest.json"])
     if not isinstance(manifest, dict) or type(manifest.get("format")) is not int or manifest["format"] != 2:
         raise ValueError("manifest.json must contain format: 2")
 
@@ -124,9 +136,13 @@ def validate_install(manifest, entries):
     for item in records(manifest, "downloads", DOWNLOAD_ENTRY_LIMIT):
         path = text(item, "path", 190)
         size = item.get("bytes")
-        url = urlsplit(text(item, "url", 2048))
-        if url.scheme.lower() != "https" or not url.hostname or url.username is not None or url.fragment:
-            raise ValueError("download URL must use HTTPS")
+        address = text(item, "url", 2048)
+        url = urlsplit(address)
+        # Accessing .port also validates numeric syntax and the upper bound.
+        if (url.scheme != "https" or not url.hostname or url.username is not None or url.port == 0
+                or "#" in address or any(c.isspace() for c in address)
+                or re.search(r'%(?![0-9a-fA-F]{2})|[<>"{}|\\^`]', address)):
+            raise ValueError("invalid HTTPS download URL")
         if not valid_path(path, 190) or path in paths or type(size) is not int or not 1 <= size <= DOWNLOAD_LIMIT:
             raise ValueError("invalid download path or size")
         if not re.fullmatch(r"[0-9a-fA-F]{64}", text(item, "sha256", 64)):
@@ -145,7 +161,7 @@ def validate_install(manifest, entries):
 def validate_scripts(path, fields):
     if path.suffix.lower() != ".json" or not 1 <= path.stat().st_size <= 131072:
         raise ValueError("script definitions must be a JSON file of up to 128 KiB")
-    contents = json.loads(path.read_text(encoding="utf-8"))
+    contents = read_json(path)
     groups = contents.get("scripts") if isinstance(contents, dict) else None
     if not isinstance(groups, dict) or not 1 <= len(groups) <= 48:
         raise ValueError("expected 1 to 48 scripts")
@@ -164,7 +180,7 @@ def validate_scripts(path, fields):
             if not isinstance(step, dict):
                 raise ValueError("script step must be an object")
             op = text(step, "op", 48)
-            if op not in {"field.set", "data.get", "data.put", "data.remove", "asset.text", "option.get", "status", "if.equal"}:
+            if op != step["op"] or op not in {"field.set", "data.get", "data.put", "data.remove", "asset.text", "option.get", "status", "if.equal"}:
                 raise ValueError("unknown script operation")
             if op in {"field.set", "data.get", "asset.text", "option.get"} and text(step, "target", 40) not in fields:
                 raise ValueError("script target must identify an input")
@@ -183,7 +199,7 @@ def validate_scripts(path, fields):
 
 
 def validate_layout(path, permissions, entries):
-    layout = json.loads(path.read_text(encoding="utf-8"))
+    layout = read_json(path)
     widgets = layout.get("widgets") if isinstance(layout, dict) else None
     if not isinstance(widgets, list):
         raise ValueError("layout must contain a widgets array")
