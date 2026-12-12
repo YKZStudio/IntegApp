@@ -160,7 +160,7 @@ class RunnerActivity : LocalizedActivity() {
                                     item("title") { Text(title, style = MaterialTheme.typography.headlineMedium) }
                                 }
                                 if (busy) item("progress") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                                if (activeWidget < 0) status?.let { text ->
+                                if (activeWidget !in widgets.indices || activeWidget + 1 in hidden) status?.let { text ->
                                     item("status") { OperationStatus(text) }
                                 }
                                 items(
@@ -179,7 +179,7 @@ class RunnerActivity : LocalizedActivity() {
                                                 is NativeWidget.Picture -> app?.let { AppPicture(store, it, widget) }
                                                 is NativeWidget.Input -> OutlinedTextField(
                                                     value = fields[widget.id].orEmpty(),
-                                                    onValueChange = { value -> setValue(widget.id, value.take(INPUT_LIMIT)) },
+                                                    onValueChange = { value -> setValue(widget.id, value.takeUtf16(INPUT_LIMIT)) },
                                                     readOnly = busy,
                                                     label = { Text(widget.label) },
                                                     singleLine = widget.lines == 1,
@@ -313,11 +313,11 @@ class RunnerActivity : LocalizedActivity() {
                     val edited = buildMap {
                         for (id in loaded.fields.keys) {
                             val draft = savedDraft?.opt(id) as? String ?: restored?.getString(id)
-                            if (draft != null) put(id, draft.take(INPUT_LIMIT))
+                            if (draft != null) put(id, draft.takeUtf16(INPUT_LIMIT))
                         }
                     }
                     val initial = loaded.fields.mapValues { (id, field) ->
-                        edited[id] ?: field.key?.let { (stored.opt(it) as? String).orEmpty().take(INPUT_LIMIT) }.orEmpty()
+                        edited[id] ?: field.key?.let { (stored.opt(it) as? String).orEmpty().takeUtf16(INPUT_LIMIT) }.orEmpty()
                     }
                     Triple(loaded, initial, edited)
                 }
@@ -357,7 +357,7 @@ class RunnerActivity : LocalizedActivity() {
                         getString(R.string.runner_saved)
                     } else {
                         val value = withContext(Dispatchers.IO) { store.storage(current, "get", key, null) }
-                        setValue(field.id, value.orEmpty().take(INPUT_LIMIT))
+                        setValue(field.id, value.orEmpty().takeUtf16(INPUT_LIMIT))
                         getString(R.string.runner_read)
                     }
                 }
@@ -433,6 +433,7 @@ class RunnerActivity : LocalizedActivity() {
                 argument !in layout?.scripts.orEmpty() -> "Usage: run ID (type scripts to list IDs)."
                 busy || pending != null -> "Error: app is busy."
                 else -> {
+                    activeWidget = -1
                     complete(NativeAction.Script) { runScript(it, argument) }
                     "Running $argument."
                 }

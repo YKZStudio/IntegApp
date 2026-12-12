@@ -29,9 +29,16 @@ def send(address, port, fingerprint, token, command):
             encrypted.sendall(f"{token}\n{command}\n".encode("ascii"))
             with encrypted.makefile("rb") as reply:
                 line = reply.readline(RESPONSE_LIMIT + 1)
+    return parse_reply(line)
+
+
+def parse_reply(line):
     if not line or len(line) > RESPONSE_LIMIT or not line.endswith(b"\n"):
         raise ValueError("No valid response. Check the port and token on the device.")
-    return json.loads(line)["output"]
+    response = json.loads(line)
+    if not isinstance(response, dict) or not isinstance(response.get("output"), str):
+        raise ValueError("Invalid debugger response.")
+    return response["output"]
 
 
 def main():
@@ -66,7 +73,7 @@ def main():
             continue
         try:
             print(send(str(args.address), args.port, fingerprint, token, command))
-        except (OSError, ValueError, KeyError) as error:
+        except (OSError, ValueError) as error:
             print(error, file=sys.stderr)
 
 

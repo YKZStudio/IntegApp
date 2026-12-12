@@ -117,7 +117,7 @@ internal fun ScriptDebuggerPanel(
         if (reply.isNotBlank()) {
             add(
                 TerminalLine(
-                    reply.take(16_000),
+                    reply.takeUtf16(16_000),
                     if (reply.startsWith("Error") || reply.startsWith("Permission denied") || reply.startsWith("Unknown"))
                         ConsoleWarning else ConsoleWhite
                 )
@@ -196,7 +196,7 @@ internal fun ScriptDebuggerPanel(
                 BasicText("> ", style = consoleStyle.copy(color = ConsoleGreen))
                 BasicTextField(
                     value = input,
-                    onValueChange = { input = it.take(512) },
+                    onValueChange = { input = it.takeUtf16(512) },
                     singleLine = true,
                     textStyle = consoleStyle,
                     cursorBrush = SolidColor(ConsoleGreen),

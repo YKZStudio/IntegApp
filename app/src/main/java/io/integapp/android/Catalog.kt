@@ -77,7 +77,7 @@ private fun InputStream.readCatalogText(): String {
 internal fun catalogUrl(value: String): URL {
     val parsed = runCatching { java.net.URI(value) }.getOrNull()
     if (parsed == null || !parsed.scheme.equals("https", ignoreCase = true) || parsed.host.isNullOrBlank() ||
-        parsed.userInfo != null || parsed.fragment != null
+        parsed.userInfo != null || parsed.fragment != null || (parsed.port != -1 && parsed.port !in 1..65535)
     ) throw PackageError(message(R.string.error_url))
     return parsed.toURL()
 }

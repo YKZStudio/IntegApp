@@ -26,7 +26,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -313,9 +315,12 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         currentProgress.value = InstallProgress(message(R.string.install_preparing))
         logInstall("Started reading app package")
         viewModelScope.launch {
+            // Cancellation can discard the result on the way back to the main thread.
+            var staged: InstallPlan? = null
             try {
-                val plan = withContext(Dispatchers.IO) { load() }
+                val plan = withContext(Dispatchers.IO) { load().also { staged = it } }
                 installPlan = plan
+                staged = null
                 logInstall("Validated ${plan.app.name} ${plan.app.version}")
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -324,10 +329,21 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                 logInstall("Could not prepare installation · ${reason.resolve(english)}")
                 report(reason)
             } finally {
+                staged?.let { it.discardStaging() }
                 busy = false
                 currentProgress.value = null
             }
         }
+    }
+
+    private suspend fun InstallPlan.discardStaging() {
+        withContext(NonCancellable + Dispatchers.IO) { app.directory.deleteRecursively() }
+    }
+
+    override fun onCleared() {
+        // An unconfirmed review belongs to this model, which survives rotation.
+        val plan = installPlan ?: return
+        CoroutineScope(Dispatchers.IO).launch { plan.discardStaging() }
     }
 
     fun cancelInstall() {
@@ -338,7 +354,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         logInstall("Canceled installation of ${plan.app.name}")
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { plan.app.directory.deleteRecursively() }
+                plan.discardStaging()
             } finally {
                 busy = false
             }
@@ -358,16 +374,12 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
             try {
                 var lastPhase: UiText? = null
                 val app = withContext(Dispatchers.IO) {
-                    try {
-                        store.finish(plan, selection, accepted) { update ->
-                            if (lastPhase != update.message) {
-                                lastPhase = update.message
-                                viewModelScope.launch { logInstall(update.message.resolve(english)) }
-                            }
-                            progress(update)
+                    store.finish(plan, selection, accepted) { update ->
+                        if (lastPhase != update.message) {
+                            lastPhase = update.message
+                            viewModelScope.launch { logInstall(update.message.resolve(english)) }
                         }
-                    } finally {
-                        plan.app.directory.deleteRecursively()
+                        progress(update)
                     }
                 }
                 apps = withContext(Dispatchers.IO) { store.all() }
@@ -381,6 +393,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                 logInstall("Installation failed · ${reason.resolve(english)}")
                 report(reason)
             } finally {
+                plan.discardStaging()
                 busy = false
                 currentProgress.value = null
             }
@@ -463,7 +476,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                             ?.deleteNotificationChannel(app.instance)
                     }
                 }
-                apps = store.all()
+                apps = withContext(Dispatchers.IO) { store.all() }
                 host.record("Packages", "App uninstalled", app)
                 report(message(R.string.uninstall_success, app.name))
             } catch (cancelled: CancellationException) {

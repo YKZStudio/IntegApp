@@ -77,11 +77,6 @@ internal fun Modifier.layoutOutline(horizontalPadding: Dp = 0.dp, verticalPaddin
 
 @Composable
 internal fun DiagnosticSurface(tools: DeveloperTools, content: @Composable () -> Unit) {
-    if (!tools.showTouches && !tools.pointerLocation && !tools.showDraws) {
-        content()
-        return
-    }
-
     var points by remember { mutableStateOf(emptyList<Offset>()) }
     var trail by remember { mutableStateOf(emptyList<Offset>()) }
     var flash by remember { mutableStateOf(false) }
@@ -93,6 +88,10 @@ internal fun DiagnosticSurface(tools: DeveloperTools, content: @Composable () ->
             delay(130)
             flash = false
         }
+    }
+    LaunchedEffect(tools.showTouches, tools.pointerLocation) {
+        if (!tools.pointerLocation) trail = emptyList()
+        if (!tools.showTouches && !tools.pointerLocation) points = emptyList()
     }
     val pointerMonitor = if (tools.showTouches || tools.pointerLocation) Modifier.pointerInput(tools.pointerLocation) {
         awaitPointerEventScope {
@@ -109,10 +108,12 @@ internal fun DiagnosticSurface(tools: DeveloperTools, content: @Composable () ->
     } else Modifier
 
     Box(Modifier.fillMaxSize().then(pointerMonitor)) {
+        // Keep content at the same composition location when diagnostics are toggled.
         Box(if (tools.showDraws) Modifier.graphicsLayer().drawWithContent {
             drawContent()
             redraws.trySend(Unit)
         } else Modifier) { content() }
+        if (!tools.showTouches && !tools.pointerLocation && !tools.showDraws) return@Box
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
             if (tools.showDraws && flash) drawRect(Color(0x36E400D7))
             if (tools.pointerLocation) {

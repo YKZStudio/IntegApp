@@ -1,5 +1,6 @@
 package io.integapp.android
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -76,6 +78,7 @@ internal fun ModulesPanel(modules: Modules, onImport: () -> Unit) {
 internal fun AboutPanel() {
     val colors = MaterialTheme.colorScheme
     val uri = LocalUriHandler.current
+    val context = LocalContext.current
     SettingsPanel(stringResource(R.string.about_title)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LauncherMark(40)
@@ -90,7 +93,11 @@ internal fun AboutPanel() {
         }
         Hairline()
         Text("Copyright © 2026 YKZStudio", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        TextButton(onClick = { uri.openUri(IntegAppRepository) }, modifier = Modifier.padding(start = 0.dp)) {
+        TextButton(onClick = {
+            runCatching { uri.openUri(IntegAppRepository) }.onFailure {
+                Toast.makeText(context, R.string.repository_open_failed, Toast.LENGTH_SHORT).show()
+            }
+        }, modifier = Modifier.padding(start = 0.dp)) {
             Text("GitHub · YKZStudio/IntegApp")
         }
         Text(stringResource(R.string.about_font), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
