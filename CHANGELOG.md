@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 0.4
+
+- Install Quick note, Text tools and Counter offline from Apps without granting permissions.
+- Back up saved key/value data and the software catalog from Settings. Review IDs, versions and selections before restoring. Grants, modules and packages are not transferred.
+- Added 13 format-2 text, decimal arithmetic and conditional operations with packager validation. Skipped breakpoints no longer disable stepping in the next script. Continuous debugging copies fewer variables.
+- Android version code 22. Ship non-debuggable release APKs, check publishing certificates, run Python, JVM, lint and packaging checks in CI and follow a [physical device checklist](docs/DEVICE-REGRESSION.md).
+
 ## 0.3.3.3
 
 - Toggling touch indicators, pointer location or redraw highlights now preserves the current page and its inputs.

@@ -101,5 +101,14 @@ python3 tools/pack.py path/to/project output.integapp
 | `option.get` | 将 `key` 对应的安装选项写入 `target`，值为 `true`、`false` 或空文本 |
 | `status` | 显示 `value` |
 | `if.equal` | 比较 `value` 与 `other`。不相等时向前跳过 `skip` 条指令 |
+| `text.trim`、`text.upper`、`text.lower` | 将 `value` 去除首尾空白、转大写或转小写后写入 `target`，大小写转换不依赖系统语言 |
+| `text.length` | 将 `value` 的 Unicode 码点数写入 `target`，并非字节数或字素簇数 |
+| `text.concat` | 将 `value` 和 `other` 依次拼接后写入 `target` |
+| `math.add`、`math.subtract`、`math.multiply`、`math.divide` | 用 `value` 加、减、乘或除以 `other`，结果写入 `target` |
+| `if.blank` | `value` 为空或全是空白时继续，否则跳过 `skip` 条 |
+| `if.contains` | `value` 包含 `other` 时继续，区分大小写，否则跳过 `skip` 条 |
+| `if.greater`、`if.less` | `value` 的数值大于或小于 `other` 时继续，否则跳过 `skip` 条 |
+
+文本、计算及新增的四个条件指令要求宿主 0.4 及以上，包格式仍为 2。`skip` 是正整数，最大为剩余指令数。输入和文本字面量上限为 8,192 个 UTF-16 单元，生成的文本超限时截断且不拆开代理对。计算和数值比较使用十进制字符串，允许正负号、ASCII 数字和小数点，不接受科学计数法；去除首尾空格、制表符和换行后最多 128 个字符。结果也限 128 字符，除法按 HALF_UP 四舍五入至小数点后最多 12 位。数字无效、除数为零或计算溢出时终止脚本，不提交数据。可运行示例见[内置计数器](../app/src/main/assets/starters/zh/counter/logic.json)。
 
 `value` 和 `other` 可填字符串或 `{"field":"输入框ID"}`。单个脚本最多 64 条指令，一个布局最多使用 48 个脚本。脚本只能调用表中的操作。键值数据按应用隔离，与 `storage.save` 和 `storage.load` 共用，每个应用最多 512 条键值及 4 MiB。脚本内的数据更改在全部指令成功后保存。

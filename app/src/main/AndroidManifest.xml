@@ -15,6 +15,7 @@
     <application
         android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
+        android:fullBackupContent="false"
         android:dataExtractionRules="@xml/extraction_rules"
         android:icon="@drawable/ic_integapp"
         android:label="IntegApp"

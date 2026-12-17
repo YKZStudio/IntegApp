@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starter_asset_language">zh</string>
+    <string name="starter_title">内置应用</string>
+    <string name="starter_hide">收起内置应用</string>
+    <string name="starter_hint">选择一个应用即可安装，无需下载或授予权限。</string>
+    <string name="starter_install_named">安装%1$s</string>
+    <string name="starter_note_title">随手便笺</string>
+    <string name="starter_note_description">在本机保存一条便笺，下次打开就能查看。</string>
+    <string name="starter_text_title">文本工具</string>
+    <string name="starter_text_description">去除首尾空白、转换大小写并统计字符数。</string>
+    <string name="starter_counter_title">计数器</string>
+    <string name="starter_counter_description">记录圈数或任务数，按下按钮即保存。</string>
+</resources>

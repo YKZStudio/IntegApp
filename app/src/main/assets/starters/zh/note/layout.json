@@ -1,0 +1,9 @@
+{
+  "widgets": [
+    {"type": "heading", "text": "随手便笺"},
+    {"type": "text", "text": "离开前请点「保存」。下次打开时会显示上次保存的内容。"},
+    {"type": "input", "id": "note", "label": "便笺内容", "lines": 6, "storageKey": "note"},
+    {"type": "button", "label": "保存", "action": "storage.save", "target": "note"},
+    {"type": "button", "label": "放弃修改并重新读取", "action": "storage.load", "target": "note"}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "scripts": {
+    "trim": [
+      {"op": "text.trim", "target": "result", "value": {"field": "source"}},
+      {"op": "text.length", "target": "count", "value": {"field": "result"}}
+    ],
+    "upper": [
+      {"op": "text.upper", "target": "result", "value": {"field": "source"}},
+      {"op": "text.length", "target": "count", "value": {"field": "result"}}
+    ],
+    "lower": [
+      {"op": "text.lower", "target": "result", "value": {"field": "source"}},
+      {"op": "text.length", "target": "count", "value": {"field": "result"}}
+    ]
+  }
+}

@@ -101,5 +101,14 @@ Add `"scripts": "logic.json"` to the layout root. A button can reference a scrip
 | `option.get` | Write the installation option `key` to `target` as `true`, `false`, or an empty string |
 | `status` | Show `value` |
 | `if.equal` | If `value` and `other` differ, skip forward by `skip` steps |
+| `text.trim`, `text.upper`, `text.lower` | Trim surrounding whitespace or change case using locale-independent rules; write `value` transformed into `target` |
+| `text.length` | Write the Unicode code point count of `value` to `target` (not bytes or grapheme clusters) |
+| `text.concat` | Write `value` followed by `other` to `target` |
+| `math.add`, `math.subtract`, `math.multiply`, `math.divide` | Compute `value` +, −, × or ÷ `other` and write the result to `target` |
+| `if.blank` | Continue if `value` is empty or whitespace only; otherwise skip `skip` steps |
+| `if.contains` | Continue if `value` contains `other` (case sensitive); otherwise skip `skip` steps |
+| `if.greater`, `if.less` | Continue if `value` is numerically greater/less than `other`; otherwise skip `skip` steps |
+
+The text, math and four additional conditions require IntegApp 0.4+, still using format 2. `skip` must be a positive integer no greater than the number of remaining instructions. Inputs and text literals are limited to 8,192 UTF-16 units. Generated text is truncated without splitting a surrogate pair. Numeric operands are plain decimal strings (optional sign, ASCII digits, decimal point, no exponent), with up to 128 characters after stripping spaces, tabs and line breaks. Results are limited to 128 characters; division rounds half-up to 12 decimal places. Invalid numbers, division by zero or overflow abort the script without committing changes. See the [built-in counter](../app/src/main/assets/starters/en/counter/logic.json) for a runnable example.
 
 Use a string or a field reference such as `{"field":"note"}` for `value` and `other`. A layout can declare up to 48 scripts, each with up to 64 steps. Scripts and storage buttons share the app's private key-value store, which allows up to 512 entries and 4 MiB. Script writes commit when the script completes successfully. See the [debugging guide](DEBUGGING.md#app-debugging-policy) for the manifest's `debuggable` field.

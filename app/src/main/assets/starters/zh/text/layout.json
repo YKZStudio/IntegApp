@@ -1,0 +1,13 @@
+{
+  "scripts": "logic.json",
+  "widgets": [
+    {"type": "heading", "text": "文本工具"},
+    {"type": "text", "text": "每次都从原文开始处理。选中结果即可复制。"},
+    {"type": "input", "id": "source", "label": "原文", "lines": 3},
+    {"type": "button", "label": "去除首尾空白", "action": "script.run", "script": "trim"},
+    {"type": "button", "label": "转为大写", "action": "script.run", "script": "upper"},
+    {"type": "button", "label": "转为小写", "action": "script.run", "script": "lower"},
+    {"type": "input", "id": "result", "label": "处理结果", "lines": 3},
+    {"type": "input", "id": "count", "label": "结果字符数（Unicode 码点）"}
+  ]
+}

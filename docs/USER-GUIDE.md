@@ -5,7 +5,7 @@
 ## Install and open integrated apps
 
 1. Open the [releases page](https://github.com/YKZStudio/IntegApp/releases) and download `IntegApp.apk` from the current test build's **Assets**. Install it on Android 8.0 or later.
-2. In **Apps**, choose **Import app package** and select a local `.integapp` file.
+2. Select **Apps → Built-in apps** (already visible on first launch) to install Quick note, Text tools or Counter. These work offline without permissions. Tap **Save** in Quick note. Counter saves each button press; Text tools processes the current input only. Built-ins keep the installation language and can be reinstalled after removal. Alternatively, choose **Import app package** to select a local `.integapp` file.
 3. Review the package version, permissions, license, download size, and any installation options. Accept the license when the package includes one, then confirm. IntegApp verifies the size and SHA-256 of every selected download before completing the installation. If installation fails, temporary files are cleaned up.
 4. Search the list of integrated apps by name or package ID. Tap a card to open the app and use Android Back to leave it. Tap the gear to manage permissions or add a home-screen shortcut. Uninstallation removes the app's local data and disables its shortcuts.
 
@@ -36,6 +36,14 @@ Choose **Software Library → Import catalog** and select a local JSON file or e
 ```
 
 Replace the example URL with your app package's HTTPS address. The `description` and `sha256` fields are optional. Provide a 64-digit hexadecimal SHA-256 to verify the package in addition to its app ID and version. Catalogs are limited to 512 KiB and the library keeps up to 200 imported entries. HTTPS redirects are supported.
+
+## Backup and migration (0.4+)
+
+1. Save and close your apps. Choose **Settings → Backup and migration → Create backup**. Pick a location and verify the counts in the confirmation. Keep this unencrypted ZIP private: it may include personal data and catalog URLs. Keep your original packages and old device until you verify the transfer.
+2. Install trusted apps with matching IDs on the other device, ideally the same versions. If you need the catalog first, choose **Restore from file** and select only the catalog. Merging replaces entries with matching IDs. Install the apps, then reopen the same ZIP.
+3. Check names, IDs, versions and key counts. Only installed, same-version matches are preselected. Other versions require explicit selection; missing apps are listed but skipped. **Replace selected data** replaces each selected store completely, not key by key. Cancel to leave everything untouched. Each app commits separately; if interrupted, check the counts and reopen the apps to verify.
+
+Backups include non-empty saved key/value stores and the software catalog only. Packages, downloaded assets, grants, host settings, modules, logs, shortcuts and unsaved text are excluded. Maximum: 256 apps, 16 MiB uncompressed total, 512 keys and 4 MiB per app. Do not import this ZIP as an app package. On 0.3.x, upgrade in place with the same signing key before creating your first backup.
 
 ## Language and appearance
 

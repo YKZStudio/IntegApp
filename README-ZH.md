@@ -11,7 +11,9 @@
 
 IntegApp 是一个 Android 宿主。它将 `.integapp` 包的声明式布局呈现为基于 Jetpack Compose 和 Material 3 Expressive 的原生界面。每个集成应用的权限可以独立管理。
 
-从当前测试版的 **Assets** 下载 `IntegApp.apk`。安装后，在「应用 → 导入应用包」安装本地包，或在「软件库」导入目录。
+从当前测试版的 **Assets** 下载 `IntegApp.apk`。0.4 可直接在「应用 → 内置应用」离线安装随手便笺、文本工具或计数器，也可以导入本地包或软件库目录。「设置 → 备份与迁移」可导出与恢复已保存的数据。
+
+[![CI](https://github.com/YKZStudio/IntegApp/actions/workflows/ci.yml/badge.svg)](https://github.com/YKZStudio/IntegApp/actions/workflows/ci.yml) · [真机回归清单](docs/DEVICE-REGRESSION-ZH.md)
 
 | 文档 | 内容 |
 | --- | --- |

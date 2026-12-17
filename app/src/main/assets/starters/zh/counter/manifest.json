@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "io.integapp.starter.counter",
+  "name": "计数器",
+  "description": "记录圈数或任务数，按下按钮即保存。",
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "permissions": [],
+  "debuggable": true
+}

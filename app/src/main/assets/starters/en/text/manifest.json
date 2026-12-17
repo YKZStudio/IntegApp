@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "io.integapp.starter.text",
+  "name": "Text tools",
+  "description": "Trim whitespace, change case and count characters.",
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "permissions": [],
+  "debuggable": true
+}

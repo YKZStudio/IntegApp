@@ -11,6 +11,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'build-tools;35.0.0'
       - name: Publish verified APK and bilingual notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -25,15 +27,21 @@ jobs:
           tag="${RELEASE_BRANCH#distribution/}"
           release_flags=()
           title="IntegApp ${tag#v}"
-          if [[ "$tag" =~ ^v0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?$ ]]; then
+          if [[ "$tag" =~ ^v0\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?)?$ ]]; then
             release_flags=(--prerelease --latest=false)
             title="$title (Test build)"
           elif [[ ! "$tag" =~ ^v[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Invalid release tag $tag"
             exit 1
           fi
-          file="IntegApp-${tag#v}-debug.apk"
+          file="IntegApp-${tag#v}-release.apk"
           test -s "$file"
+          test "$(apkanalyzer manifest application-id "$file")" = io.integapp.android
+          test "$(apkanalyzer manifest version-name "$file")" = "${tag#v}"
+          test "$(apkanalyzer manifest debuggable "$file")" = false
+          certs="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$file")"
+          fingerprint="$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' <<< "$certs")"
+          test "$fingerprint" = '5f63f3d2a5903f6ff10133b62fd06a764d584208459b2fc4453b88c4433bb670'
           read -r checksum checksumFile < .release/SHA256SUMS
           [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
           test "$checksumFile" = "$file"

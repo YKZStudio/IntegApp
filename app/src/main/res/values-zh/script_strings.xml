@@ -1,0 +1,6 @@
+<resources>
+    <string name="error_script_format">脚本文件格式错误。请在 JSON 根对象的 scripts 中为每个脚本提供指令数组。</string>
+    <string name="error_script_number">第 %1$d 步：请输入最多 128 个字符的十进制数。小数点用英文句点，不支持指数记法。</string>
+    <string name="error_script_divide_zero">第 %1$d 步：除数须为非零数。</string>
+    <string name="error_script_number_size">第 %1$d 步：计算结果超过 128 个字符，请减小数值。</string>
+</resources>

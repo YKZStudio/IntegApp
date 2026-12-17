@@ -62,7 +62,7 @@ internal fun Installer(model: LibraryModel) {
 @Composable
 private fun InstallReview(plan: InstallPlan, cancel: () -> Unit, finish: (Set<String>, Boolean) -> Unit) {
     var chosen by rememberSaveable(plan.app.instance) {
-        mutableStateOf(ArrayList(plan.options.filter { it.enabledByDefault }.map { it.id }))
+        mutableStateOf(plan.options.filter { it.enabledByDefault }.map { it.id })
     }
     var accepted by rememberSaveable(plan.app.instance) { mutableStateOf(false) }
     val selected = chosen.toSet()
@@ -91,7 +91,7 @@ private fun InstallReview(plan: InstallPlan, cancel: () -> Unit, finish: (Set<St
                             if (bytes > 0) "${option.label} · ${sizeLabel(bytes)}" else option.label,
                             option.id in selected
                         ) { checked ->
-                            chosen = ArrayList(if (checked) selected + option.id else selected - option.id)
+                            chosen = if (checked) chosen + option.id else chosen - option.id
                         }
                     }
                 }

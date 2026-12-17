@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import sys
 import tempfile
 import zipfile
+from decimal import Decimal
 from pathlib import Path
 
 MIB = 1024 * 1024
@@ -158,6 +159,25 @@ def validate_install(manifest, entries):
         raise ValueError("download paths overlap")
 
 
+# Keep these argument shapes in sync with loadScripts in AppScript.kt.
+SCRIPT_UNARY = {"field.set", "text.trim", "text.length", "text.upper", "text.lower"}
+SCRIPT_MATH = {"math.add", "math.subtract", "math.multiply", "math.divide"}
+SCRIPT_COMPARE = {"if.greater", "if.less"}
+SCRIPT_ARGUMENTS = {
+    **dict.fromkeys(SCRIPT_UNARY, ("target", "value")),
+    **dict.fromkeys(SCRIPT_MATH | {"text.concat"}, ("target", "value", "other")),
+    **dict.fromkeys(SCRIPT_COMPARE | {"if.equal", "if.contains"}, ("value", "other", "skip")),
+    "if.blank": ("value", "skip"),
+    "data.get": ("key", "target"),
+    "data.put": ("key", "value"),
+    "data.remove": ("key",),
+    "option.get": ("key", "target"),
+    "asset.text": ("path", "target"),
+    "status": ("value",),
+}
+SCRIPT_DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
+
+
 def validate_scripts(path, fields):
     if path.suffix.lower() != ".json" or not 1 <= path.stat().st_size <= 131072:
         raise ValueError("script definitions must be a JSON file of up to 128 KiB")
@@ -166,12 +186,17 @@ def validate_scripts(path, fields):
     if not isinstance(groups, dict) or not 1 <= len(groups) <= 48:
         raise ValueError("expected 1 to 48 scripts")
 
-    def value(data):
-        if isinstance(data, str) and len(data.encode("utf-16-le")) // 2 <= 8192:
+    def value(data, op, argument):
+        if isinstance(data, dict) and list(data) == ["field"] and text(data, "field", 40) in fields:
             return
-        if isinstance(data, dict) and list(data) == ["field"] and isinstance(data["field"], str) and data["field"] in fields:
-            return
-        raise ValueError("invalid script value")
+        if not isinstance(data, str) or len(data.encode("utf-16-le")) // 2 > 8192:
+            raise ValueError("invalid script value")
+        if op in SCRIPT_MATH or op in SCRIPT_COMPARE:
+            number = data.strip(" \t\r\n")
+            if len(number) > 128 or not SCRIPT_DECIMAL.fullmatch(number):
+                raise ValueError(f"invalid decimal {argument} for {op}")
+            if op == "math.divide" and argument == "other" and Decimal(number).is_zero():
+                raise ValueError("division by zero")
 
     for name, steps in groups.items():
         if not LOCAL_KEY.fullmatch(name) or not isinstance(steps, list) or not 1 <= len(steps) <= 64:
@@ -180,21 +205,21 @@ def validate_scripts(path, fields):
             if not isinstance(step, dict):
                 raise ValueError("script step must be an object")
             op = text(step, "op", 48)
-            if op != step["op"] or op not in {"field.set", "data.get", "data.put", "data.remove", "asset.text", "option.get", "status", "if.equal"}:
+            if op != step["op"] or op not in SCRIPT_ARGUMENTS:
                 raise ValueError("unknown script operation")
-            if op in {"field.set", "data.get", "asset.text", "option.get"} and text(step, "target", 40) not in fields:
-                raise ValueError("script target must identify an input")
-            if op in {"data.get", "data.put", "data.remove", "option.get"} and not LOCAL_KEY.fullmatch(text(step, "key", 80)):
-                raise ValueError("invalid script data key")
-            if op == "asset.text" and not valid_path(text(step, "path", 190), 190):
-                raise ValueError("invalid script asset path")
-            if op in {"field.set", "data.put", "status", "if.equal"}:
-                value(step.get("value"))
-            if op == "if.equal":
-                value(step.get("other"))
-                skip = step.get("skip")
-                if type(skip) is not int or not 1 <= skip < len(steps) - index:
-                    raise ValueError("script may only skip forward")
+            for argument in SCRIPT_ARGUMENTS[op]:
+                if argument == "target" and text(step, "target", 40) not in fields:
+                    raise ValueError("script target must identify an input")
+                if argument == "key" and not LOCAL_KEY.fullmatch(text(step, "key", 80)):
+                    raise ValueError("invalid script data key")
+                if argument == "path" and not valid_path(text(step, "path", 190), 190):
+                    raise ValueError("invalid script asset path")
+                if argument in {"value", "other"}:
+                    value(step.get(argument), op, argument)
+                if argument == "skip":
+                    skip = step.get("skip")
+                    if type(skip) is not int or not 1 <= skip < len(steps) - index:
+                        raise ValueError("script may only skip forward")
     return groups
 
 

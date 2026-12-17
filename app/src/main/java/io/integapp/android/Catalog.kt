@@ -23,23 +23,28 @@ internal class Catalog(context: Context) {
         return saved.sortedBy { it.name }
     }
 
-    fun importFrom(input: InputStream): List<CatalogApp> {
-        val incoming = parseCatalog(input.readCatalogText())
-        val merged = (incoming + entries()).distinctBy { it.id }
-        if (merged.size > 200) throw PackageError(message(R.string.error_catalog_count))
-        val json = JSONArray()
-        merged.forEach {
-            json.put(JSONObject().put("id", it.id).put("name", it.name).put("version", it.version)
-                .put("description", it.description).put("url", it.url).put("sha256", it.sha256))
-        }
-        val encoded = JSONObject().put("format", 1).put("apps", json).toString()
-        if (encoded.toByteArray(Charsets.UTF_8).size > CATALOG_LIMIT) throw PackageError(message(R.string.error_catalog_size))
+    fun importFrom(input: InputStream): List<CatalogApp> = merge(parseCatalog(input.readCatalogText()))
+
+    fun merge(incoming: List<CatalogApp>): List<CatalogApp> {
+        val encoded = encodeCatalog((incoming + entries()).distinctBy { it.id })
         if (!prefs.edit().putString("index", encoded).commit()) throw PackageError(message(R.string.error_catalog_save))
         return entries()
     }
 }
 
-private const val CATALOG_LIMIT = 512 * 1024
+internal const val CATALOG_LIMIT = 512 * 1024
+
+internal fun encodeCatalog(apps: List<CatalogApp>): String {
+    if (apps.size > 200) throw PackageError(message(R.string.error_catalog_count))
+    val json = JSONArray()
+    apps.forEach {
+        json.put(JSONObject().put("id", it.id).put("name", it.name).put("version", it.version)
+            .put("description", it.description).put("url", it.url).put("sha256", it.sha256))
+    }
+    val encoded = JSONObject().put("format", 1).put("apps", json).toString()
+    if (encoded.toByteArray().size > CATALOG_LIMIT) throw PackageError(message(R.string.error_catalog_size))
+    return encoded
+}
 private val sha256Pattern = Regex("[0-9a-fA-F]{64}")
 
 internal fun parseCatalog(text: String): List<CatalogApp> {

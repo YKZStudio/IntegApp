@@ -1,0 +1,21 @@
+<resources>
+    <string name="backup_title">Backup and migration</string>
+    <string name="backup_help">Save app data and the software catalog to an unencrypted ZIP. Keep it private. On another device, reinstall trusted apps before restoring their data. Packages, permissions, modules and logs are excluded.</string>
+    <string name="backup_export">Create backup</string>
+    <string name="backup_import">Restore from file</string>
+    <string name="backup_saved">Backup complete. Apps: %1$d · Catalog entries: %2$d</string>
+    <string name="backup_write_error">Backup failed. Check available space and discard the incomplete file.</string>
+    <string name="backup_empty">No saved app data or catalog entries to back up.</string>
+    <string name="backup_invalid">Could not read this IntegApp backup. Check the file and try again.</string>
+    <string name="backup_limit">The backup exceeds 256 apps or 16 MiB of data.</string>
+    <string name="backup_version">This backup format version is not supported.</string>
+    <string name="backup_review">Review before restoring</string>
+    <string name="backup_warning">Replace all saved data in the selected apps. Check their IDs and versions. Only select trusted apps; other versions may use a different data format. Missing apps must be installed first.</string>
+    <string name="backup_catalog">Merge catalog (entries: %1$d), replacing matching IDs</string>
+    <string name="backup_app">%1$s · Saved keys: %2$d</string>
+    <string name="backup_missing">%1$s · %2$s · Not installed</string>
+    <string name="backup_version_change">Backup %1$s → installed %2$s</string>
+    <string name="backup_confirm">Replace selected data</string>
+    <string name="backup_restored">Restore complete. Apps: %1$d · Catalog entries: %2$d</string>
+    <string name="backup_restore_error">Restore stopped. Apps restored: %1$d · Catalog entries: %2$d. Check storage and installed apps.</string>
+</resources>

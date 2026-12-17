@@ -76,6 +76,11 @@ internal fun JSONObject.textField(key: String, max: Int, optional: Boolean = fal
     return value.trim()
 }
 
+internal const val STORAGE_ENTRIES = 512
+internal const val STORAGE_LIMIT = 4 * MIB
+internal const val STORAGE_KEY_LIMIT = 100
+internal const val STORAGE_VALUE_LIMIT = 65_536
+
 class IntegStore private constructor(context: Context) {
     private val root = File(context.filesDir, "miniapps").apply { mkdirs() }
 
@@ -310,12 +315,12 @@ class IntegStore private constructor(context: Context) {
     @Synchronized
     fun storage(app: MiniApp, operation: String, key: String, value: String?): String? {
         check(isCurrent(app))
-        if (key.isBlank() || key.length > 100) throw PackageError(message(R.string.error_storage_key))
+        if (key.isBlank() || key.length > STORAGE_KEY_LIMIT) throw PackageError(message(R.string.error_storage_key))
         val file = File(app.directory, "storage.json")
         val values = readObject(file)
         if (operation == "get") return values.opt(key) as? String
         if (operation == "set") {
-            if (value == null || value.length > 65_536) throw PackageError(message(R.string.error_storage_value))
+            if (value == null || value.length > STORAGE_VALUE_LIMIT) throw PackageError(message(R.string.error_storage_value))
             values.put(key, value)
         } else if (operation == "remove") {
             values.remove(key)
@@ -356,10 +361,24 @@ class IntegStore private constructor(context: Context) {
     }
 
     private fun saveStorage(file: File, values: JSONObject) {
-        if (values.length() > 512 || values.toString().toByteArray().size > 4 * MIB) {
+        if (values.length() > STORAGE_ENTRIES || values.toString().toByteArray().size > STORAGE_LIMIT) {
             throw PackageError(message(R.string.error_storage_full))
         }
         writeObject(file, values)
+    }
+
+    @Synchronized
+    internal fun restoreData(app: MiniApp, saved: AppBackup) {
+        if (app.id != saved.id || !isCurrent(app)) throw PackageError(message(R.string.error_app_removed))
+        val file = File(app.directory, "storage.json")
+        // Recover interrupted writes, but allow a valid backup to repair malformed local JSON.
+        val previous = try { readObject(file) } catch (_: org.json.JSONException) { null }
+        val data = JSONObject(saved.values)
+        if (previous?.toString() == data.toString()) return
+        saveStorage(file, data)
+        // AtomicFile.finishWrite can log a failed rename instead of throwing.
+        val stored = readObject(file)
+        check(stored.length() == saved.values.size && saved.values.all { (key, value) -> stored.opt(key) == value })
     }
 
     @Synchronized

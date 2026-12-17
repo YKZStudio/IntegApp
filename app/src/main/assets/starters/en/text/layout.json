@@ -1,0 +1,13 @@
+{
+  "scripts": "logic.json",
+  "widgets": [
+    {"type": "heading", "text": "Text tools"},
+    {"type": "text", "text": "Each action uses the original text. Select the result to copy it."},
+    {"type": "input", "id": "source", "label": "Original text", "lines": 3},
+    {"type": "button", "label": "Trim whitespace", "action": "script.run", "script": "trim"},
+    {"type": "button", "label": "Uppercase", "action": "script.run", "script": "upper"},
+    {"type": "button", "label": "Lowercase", "action": "script.run", "script": "lower"},
+    {"type": "input", "id": "result", "label": "Result", "lines": 3},
+    {"type": "input", "id": "count", "label": "Result length (Unicode code points)"}
+  ]
+}

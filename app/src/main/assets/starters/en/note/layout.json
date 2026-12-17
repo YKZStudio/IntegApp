@@ -1,0 +1,9 @@
+{
+  "widgets": [
+    {"type": "heading", "text": "Quick note"},
+    {"type": "text", "text": "Tap Save before leaving. Reopening this note shows the last saved version."},
+    {"type": "input", "id": "note", "label": "Note", "lines": 6, "storageKey": "note"},
+    {"type": "button", "label": "Save", "action": "storage.save", "target": "note"},
+    {"type": "button", "label": "Discard edits and reload", "action": "storage.load", "target": "note"}
+  ]
+}

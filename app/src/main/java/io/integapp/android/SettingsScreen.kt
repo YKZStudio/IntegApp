@@ -46,6 +46,9 @@ internal fun SettingsScreen(
     services: Map<Service, ServiceState>,
     statusMessage: UiText?,
     modifier: Modifier,
+    busy: Boolean,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
     onImportModule: () -> Unit,
     onRefresh: () -> Unit,
     onRequest: (Service) -> Unit,
@@ -103,6 +106,14 @@ internal fun SettingsScreen(
                             { Spacer(Modifier.size(14.dp).background(swatch, CircleShape)) }
                         })
                 }
+            }
+        }
+        SettingsPanel(stringResource(R.string.backup_title)) {
+            Text(stringResource(R.string.backup_help), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onExportBackup, enabled = !busy) { Text(stringResource(R.string.backup_export)) }
+                TextButton(onClick = onImportBackup, enabled = !busy) { Text(stringResource(R.string.backup_import)) }
             }
         }
         SettingsPanel(stringResource(R.string.settings_services)) {

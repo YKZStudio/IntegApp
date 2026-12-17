@@ -46,20 +46,27 @@ internal class ScriptDebugger {
     fun end() {
         gate?.cancel()
         gate = null
+        edits.clear()
+        // A branch can skip the requested breakpoint. Running to it was a one-shot
+        // command, not a request to disable stepping for subsequent scripts.
+        val state = current.value
+        current.value = state.copy(script = null, pause = null, pauseEachStep = state.pauseEachStep || breakpoint != null)
         breakpoint = null
-        current.value = current.value.copy(script = null, pause = null)
     }
 
-    suspend fun beforeInstruction(frame: ScriptPause): Map<String, String> {
+    suspend fun beforeInstruction(frame: ScriptPause) = beforeInstruction(frame.line) { frame }
+
+    // Copy the fields only when stopping, not at every instruction in continuous mode.
+    suspend fun beforeInstruction(line: Int, frame: () -> ScriptPause): Map<String, String> {
         val wait = synchronized(this) {
             ensureRunning()
             val state = current.value
-            if (state.pauseEachStep || breakpoint == frame.line) {
+            if (state.pauseEachStep || breakpoint == line) {
                 breakpoint = null
                 edits.clear()
                 CompletableDeferred<Map<String, String>>().also {
                     gate = it
-                    current.value = state.copy(pause = frame, pauseEachStep = true)
+                    current.value = state.copy(pause = frame(), pauseEachStep = true)
                 }
             } else null
         }
@@ -91,9 +98,15 @@ internal class ScriptDebugger {
             "status" -> state.pause?.let { "${it.script} paused at ${it.line}/${it.totalLines}: ${it.instruction.op.wire}" }
                 ?: state.script?.let { "$it running" }
                 ?: if (state.pauseEachStep) "Idle. Pause on each instruction is armed." else "Idle. Continuous mode."
-            "vars" -> state.pause?.fields?.entries?.joinToString("\n") { (key, value) ->
-                "$key = ${JSONObject.quote(value)}"
-            }?.takeUtf16(16_000)?.ifEmpty { "No input variables." } ?: "No paused script."
+            "vars" -> state.pause?.let { frame ->
+                buildString {
+                    for ((key, value) in frame.fields) {
+                        if (length >= 16_000) break
+                        if (isNotEmpty()) append('\n')
+                        append(key).append(" = ").append(JSONObject.quote(value))
+                    }
+                }.takeUtf16(16_000).ifEmpty { "No input variables." }
+            } ?: "No paused script."
             "get" -> {
                 val field = parts.getOrNull(1)
                 val frame = state.pause
@@ -170,7 +183,7 @@ internal suspend fun debugScript(
         val run = ScriptRun(store, app, steps, initial)
         while (run.hasNext) {
             coroutineContext.ensureActive()
-            run.replaceFields(debugger.beforeInstruction(run.paused(script)))
+            run.replaceFields(debugger.beforeInstruction(run.line) { run.paused(script) })
             run.step(data)
         }
         coroutineContext.ensureActive()

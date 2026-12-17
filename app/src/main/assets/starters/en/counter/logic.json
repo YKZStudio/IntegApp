@@ -1,0 +1,20 @@
+{
+  "scripts": {
+    "increase": [
+      {"op": "if.blank", "value": {"field": "count"}, "skip": 1},
+      {"op": "field.set", "target": "count", "value": "0"},
+      {"op": "math.add", "target": "count", "value": {"field": "count"}, "other": "1"},
+      {"op": "data.put", "key": "count", "value": {"field": "count"}}
+    ],
+    "decrease": [
+      {"op": "if.blank", "value": {"field": "count"}, "skip": 1},
+      {"op": "field.set", "target": "count", "value": "0"},
+      {"op": "math.subtract", "target": "count", "value": {"field": "count"}, "other": "1"},
+      {"op": "data.put", "key": "count", "value": {"field": "count"}}
+    ],
+    "reset": [
+      {"op": "field.set", "target": "count", "value": "0"},
+      {"op": "data.put", "key": "count", "value": {"field": "count"}}
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "io.integapp.starter.text",
+  "name": "文本工具",
+  "description": "去除首尾空白、转换大小写并统计字符数。",
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "permissions": [],
+  "debuggable": true
+}

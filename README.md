@@ -11,7 +11,9 @@
 
 IntegApp is an Android host for `.integapp` packages. It renders declarative layouts as native Jetpack Compose screens with Material 3 Expressive and lets you manage permissions for each integrated app.
 
-Download `IntegApp.apk` from the current test build's **Assets**. After installing it, open **Apps → Import app package** to install a local package, or import a catalog from **Software Library**.
+Download `IntegApp.apk` from the current test build's **Assets**. In 0.4, start offline with Quick note, Text tools or Counter under **Apps → Built-in apps**. You can also import local packages and software catalogs. Use **Settings → Backup and migration** to transfer saved data.
+
+[![CI](https://github.com/YKZStudio/IntegApp/actions/workflows/ci.yml/badge.svg)](https://github.com/YKZStudio/IntegApp/actions/workflows/ci.yml) · [Physical device checklist](docs/DEVICE-REGRESSION.md)
 
 | Documentation | |
 | --- | --- |

@@ -5,10 +5,11 @@
 使用 JDK 17 及以上和 Android SDK 36 构建：
 
 ```sh
-./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+python3 -m unittest discover -s tools -v
+./gradlew --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
 ```
 
-宿主最低支持 Android 8.0。可用 Android Studio 打开项目，或在项目根目录运行上面的命令。APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。应用包和脚本见[应用包格式](PACKAGE-FORMAT-ZH.md)，软件库目录见[使用指南](USER-GUIDE-ZH.md#软件库)。
+宿主最低支持 Android 8.0。Python 3.10+ 用于测试打包、内置应用与调试客户端。推送源码、提交 PR 或手动运行 CI 会执行以上检查，并核对 APK 包名与不可调试属性、留存测试和 Lint 报告。默认输出 `app/build/outputs/apk/release/app-release-unsigned.apk`，签名前不能安装。应用包和脚本见[应用包格式](PACKAGE-FORMAT-ZH.md)，软件库目录见[使用指南](USER-GUIDE-ZH.md#软件库)。
 
 官方 APK 自 0.3.3 起改用新的签名证书。它取代 3.2.1 使用的证书，Android 无法在 3.2.1 及更早版本上直接覆盖安装：请先保留 `.integapp` 安装包，导出各集成应用支持导出的数据，卸载旧版 IntegApp，安装新版后再重新导入。卸载会清除 IntegApp 的本地数据，包括设置和已安装的集成应用。
 
@@ -21,16 +22,16 @@
 构建官方 APK 时，使用包含 `integapp-release` 条目的私有 PKCS #12 密钥库，在环境中安全设置 `INTEGAPP_SIGNING_PASSWORD`，然后运行以下命令。
 
 ```sh
-./gradlew :app:assembleDebug -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
+./gradlew :app:assembleRelease -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
 ```
 
-构建会检查签名条目，并核对上方证书指纹。请为后续发布妥善备份密钥库和密码。省略密钥库参数时，构建使用本机的 Android 调试密钥。
+构建会检查私钥条目和证书指纹。请妥善备份密钥库和密码。只有 release 使用该签名，输出为 `app/build/outputs/apk/release/app-release.apk`，省略密钥时不会回退到调试签名。
 
 ## 发布发行版
 
-在 `app/build.gradle.kts` 中设置三段式基础版本，每次发布 APK 时递增 Android 的 `versionCode`。测试版在版本号前加 `0.`，末尾补丁号为零时省去这段。例如，`3.3.0` 显示为 `0.3.3`，`3.2.1` 显示为 `0.3.2.1`。
+在 `app/build.gradle.kts` 中直接设置显示版本 `releaseVersion`，每次发布递增 `versionCode`（0.4 为 22）。`0.` 前缀仍表示预发行，与 Android 构建类型无关。发布前使用已签名的候选包完成[真机回归清单](DEVICE-REGRESSION-ZH.md)。发布流程会检查包名、版本名、不可调试标志和签名证书。
 
-分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.3.3-debug.apk` 放在 `distribution/v0.3.3` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk`，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
+分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.4-release.apk` 放在 `distribution/v0.4` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk`，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
 
 ## Android 12 模拟器
 

@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "io.integapp.starter.counter",
+  "name": "Counter",
+  "description": "Track laps or tasks. Each tap saves your count.",
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "permissions": [],
+  "debuggable": true
+}

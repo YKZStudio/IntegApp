@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "io.integapp.starter.note",
+  "name": "随手便笺",
+  "description": "在本机保存一条便笺，下次打开就能查看。",
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "permissions": [],
+  "debuggable": false
+}

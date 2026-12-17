@@ -1,0 +1,11 @@
+{
+  "scripts": "logic.json",
+  "widgets": [
+    {"type": "heading", "text": "Counter"},
+    {"type": "text", "text": "Start from zero or enter a number. Each button saves the new count on this device."},
+    {"type": "input", "id": "count", "label": "Count (blank = 0)", "storageKey": "count"},
+    {"type": "button", "label": "+1", "action": "script.run", "script": "increase"},
+    {"type": "button", "label": "−1", "action": "script.run", "script": "decrease"},
+    {"type": "button", "label": "Reset to zero", "action": "script.run", "script": "reset"}
+  ]
+}

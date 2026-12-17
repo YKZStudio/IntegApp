@@ -7,10 +7,11 @@
 Use JDK 17 or newer and Android SDK Platform 36. Open the project in Android Studio or run from the repository root.
 
 ```sh
-./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+python3 -m unittest discover -s tools -v
+./gradlew --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
+Python 3.10+ runs packager, built-in app and debugger client tests. CI runs these checks on source pushes, pull requests and manual dispatch, checks the package ID and non-debuggable manifest, and archives test and lint reports. The default output `app/build/outputs/apk/release/app-release-unsigned.apk` must be signed before installation. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
 
 Official APKs from 0.3.3 onward use a new signing certificate. It replaces the certificate used by 3.2.1, so Android cannot upgrade a 3.2.1 or older install in place: keep your `.integapp` packages, export data where the integrated app supports it, uninstall the old IntegApp, install the new build, and import the packages again. Uninstalling removes IntegApp's local data, including settings and installed integrated apps.
 
@@ -23,16 +24,16 @@ The current certificate fingerprint (SHA-256 of the DER certificate) is:
 For an official build, use the private PKCS #12 keystore with the `integapp-release` entry. Set `INTEGAPP_SIGNING_PASSWORD` securely in the environment, then build with:
 
 ```sh
-./gradlew :app:assembleDebug -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
+./gradlew :app:assembleRelease -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
 ```
 
-The build checks the signing entry and compares its fingerprint with the certificate above. Keep the keystore and its password in secure backups for future releases. A build without the keystore argument uses your local Android debug key.
+The build checks the private key entry and certificate fingerprint. Only release uses this key. Back up the keystore and password securely. The signed output is `app/build/outputs/apk/release/app-release.apk`. No debug key fallback is used for release.
 
 ## Publish a release
 
-Set the three-part base version in `app/build.gradle.kts` and increase Android's `versionCode` for each published APK. Test builds prepend `0.` and omit a zero patch component. For example, `3.3.0` becomes `0.3.3` and `3.2.1` becomes `0.3.2.1`.
+Set the displayed `releaseVersion` directly in `app/build.gradle.kts` and increment `versionCode` (0.4: 22). The `0.` prefix still marks a prerelease, independent of the Android build type. Check the signed release on [physical devices](DEVICE-REGRESSION.md) before publishing. The publication workflow verifies the application ID, displayed version, debuggable flag and signing certificate.
 
-Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.3.3-debug.apk` on `distribution/v0.3.3`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk`, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
+Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.4-release.apk` on `distribution/v0.4`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk`, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
 
 ## Android 12 emulator
 

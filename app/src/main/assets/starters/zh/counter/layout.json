@@ -1,0 +1,11 @@
+{
+  "scripts": "logic.json",
+  "widgets": [
+    {"type": "heading", "text": "计数器"},
+    {"type": "text", "text": "从零开始，或输入起始数值。每次点按钮都会把新数值保存在本机。"},
+    {"type": "input", "id": "count", "label": "当前数值（留空按 0 计算）", "storageKey": "count"},
+    {"type": "button", "label": "+1", "action": "script.run", "script": "increase"},
+    {"type": "button", "label": "−1", "action": "script.run", "script": "decrease"},
+    {"type": "button", "label": "归零", "action": "script.run", "script": "reset"}
+  ]
+}

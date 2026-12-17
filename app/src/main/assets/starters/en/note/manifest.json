@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "io.integapp.starter.note",
+  "name": "Quick note",
+  "description": "Save a note on this device and reopen it later.",
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "permissions": [],
+  "debuggable": false
+}
