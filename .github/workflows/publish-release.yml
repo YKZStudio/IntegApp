@@ -11,8 +11,15 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'build-tools;35.0.0'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          echo "$tools" >> "$GITHUB_PATH"
+          "$tools/sdkmanager" 'build-tools;35.0.0'
       - name: Publish verified APK and bilingual notes
         env:
           GH_TOKEN: ${{ github.token }}
