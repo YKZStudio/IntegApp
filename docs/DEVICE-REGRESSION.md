@@ -23,5 +23,7 @@ Copy this checklist per candidate APK and device. Use the signed **release** can
 | R11 | Switch languages and themes, enlarge text, rotate, background, back and change tabs | Scrollable, legible, no missing input or navigation overlap | Pending |
 | R12 | Tap version seven times, enable debugging; step Counter, skip a breakpoint, try Quick note, turn debugging off | New ops step, next run still pauses, note denies debugging, pane closes | Pending |
 | R13 | Disable or remove a module; check missing Shizuku, Dhizuku and Root | UI restored, unavailable services indicated, no crash or automatic grant | Pending |
+| R14 | Full backup with license, options, downloads, grants, empty app and mixed module states; restore offline on a fresh device | Nothing preselected; license required; packages, options, resources, data and module order/states intact; grants opt-in, system access separate | Pending |
+| R15 | Restore to changed package with same ID; corrupt resource; cancel full restore; check R8 widget labels and service connections | No package overwrite or cross-package grants; no leftovers on error/cancel; readable widget labels and working services | Pending |
 
 Record pass, fail, blocked or N/A with reason. Attach steps, expected/actual result and redacted logs or screenshots for failures. Review all required cases before publishing. Fix and retest upgrade, data, permission, crash or signing failures. Never report untested cases as passed.

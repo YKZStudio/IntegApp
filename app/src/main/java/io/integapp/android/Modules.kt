@@ -9,8 +9,8 @@ import org.json.JSONObject
 import java.io.InputStream
 import java.io.ByteArrayOutputStream
 
-private const val MODULE_LIMIT = 65_536
-private const val MAX_MODULES = 20
+internal const val MODULE_LIMIT = 65_536
+internal const val MAX_MODULES = 20
 
 internal data class HostModulePatch(val homeTitle: String? = null, val hideCatalog: Boolean = false)
 internal data class AppModulePatch(
@@ -51,6 +51,14 @@ internal class Modules private constructor(context: Context) {
 
     @Synchronized
     fun remove(id: String) = save(current.value.filterNot { it.definition.id == id })
+
+    @Synchronized
+    fun merge(restored: List<InstalledModule>) {
+        val ids = restored.map { it.definition.id }.toSet()
+        val merged = current.value.filterNot { it.definition.id in ids } + restored
+        if (merged.size > MAX_MODULES) throw PackageError(message(R.string.module_limit))
+        save(merged)
+    }
 
     private fun save(list: List<InstalledModule>) {
         val records = JSONArray(list.map {

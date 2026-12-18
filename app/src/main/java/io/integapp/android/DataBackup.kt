@@ -7,6 +7,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.zip.CheckedInputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -19,11 +21,81 @@ private const val BACKUP_DATA_LIMIT = 16 * MIB
 private const val BACKUP_FILE_LIMIT = 18 * MIB
 private const val INDEX_LIMIT = 128 * 1024L
 
-internal data class AppBackup(val id: String, val version: String, val values: Map<String, String>)
-internal data class DataBackup(val apps: List<AppBackup>, val catalog: List<CatalogApp>)
-internal data class RestorePlan(val backup: DataBackup, val targets: Map<String, MiniApp>) {
+private const val FULL_VERSION = 2
+private const val FULL_LIMIT = 2 * GIB
+private const val FULL_ENTRIES = 32_768
+
+internal data class FullBackup(
+    val modules: List<InstalledModule>,
+    val grants: (MiniApp) -> Set<Capability>,
+    val options: (MiniApp) -> Set<String>
+)
+internal data class SavedPackage(val plan: InstallPlan, val options: Set<String>, val grants: Set<Capability>)
+internal data class AppBackup(
+    val id: String, val version: String, val values: Map<String, String>, val bundle: SavedPackage? = null
+)
+internal data class DataBackup(
+    val apps: List<AppBackup>, val catalog: List<CatalogApp>, val modules: List<InstalledModule> = emptyList()
+) {
+    fun discard() = apps.forEach { it.bundle?.plan?.app?.directory?.deleteRecursively() }
+}
+internal data class RestoreSelection(
+    val apps: Set<String>, val grants: Set<String>, val licenses: Set<String>,
+    val catalog: Boolean, val modules: Boolean
+)
+
+// A version label is not proof of package identity. Compare immutable installed assets on IO.
+private fun sameAssets(a: MiniApp, b: MiniApp): Boolean {
+    fun files(app: MiniApp) = app.assets.walkTopDown().onFail { _, error -> throw error }
+        .filter { it.isFile }.associateBy { it.relativeTo(app.assets).invariantSeparatorsPath }
+    fun hash(file: File): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest()
+    }
+    if (a.version != b.version || a.permissions != b.permissions) return false
+    val left = files(a)
+    val right = files(b)
+    return left.isNotEmpty() && left.keys == right.keys && left.all { (name, file) ->
+        val other = right.getValue(name)
+        file.length() == other.length() && hash(file).contentEquals(hash(other))
+    }
+}
+
+internal class RestorePlan(val backup: DataBackup, val targets: Map<String, MiniApp>) {
+    val grantTargets = backup.apps.mapNotNull { saved ->
+        val app = saved.bundle?.plan?.app ?: return@mapNotNull null
+        val target = targets[saved.id]
+        saved.id.takeIf { app.permissions.isNotEmpty() && (target == null || sameAssets(target, app)) }
+    }.toSet()
+
+    fun restore(store: IntegStore, saved: AppBackup, selection: RestoreSelection) {
+        check(saved.id in selection.apps)
+        val existing = targets[saved.id]
+        val bundle = saved.bundle
+        val target = existing ?: checkNotNull(bundle).plan.app
+        if (existing == null && bundle?.plan?.license != null) check(saved.id in selection.licenses)
+        val grants = if (saved.id in selection.grants) {
+            check(saved.id in grantTargets)
+            checkNotNull(bundle).grants
+        } else null
+        store.restoreData(target, saved)
+        if (grants != null) store.replaceGrants(target, grants)
+        if (existing == null) {
+            checkNotNull(bundle)
+            store.commitInstallation(bundle.plan, bundle.options)
+        }
+    }
+
     // A different version may use a different storage schema. Let the user opt in explicitly.
-    val defaults = backup.apps.filter { targets[it.id]?.version == it.version }.map { it.id }
+    val defaults = backup.apps.filter { it.bundle == null && targets[it.id]?.version == it.version }.map { it.id }
 
     // Resolve only against the instances shown to the user, never a later reinstall of the same ID.
     fun selected(ids: Set<String>): List<Pair<MiniApp, AppBackup>> = backup.apps.mapNotNull { saved ->
@@ -58,88 +130,247 @@ private fun storageValues(source: String): Map<String, String> {
     return values
 }
 
-/** Only saved key/value data and catalog entries travel. Never copy a package directory or preferences. */
+private fun checkLimit(ok: Boolean) {
+    if (!ok) throw PackageError(message(R.string.backup_limit))
+}
+
+private class BackupWriter(private val zip: ZipOutputStream) {
+    private var entries = 0
+    private var total = 0L
+    private var data = 0L
+
+    private fun start(path: String, size: Long) {
+        total += size
+        checkLimit(++entries <= FULL_ENTRIES && total <= FULL_LIMIT)
+        zip.putNextEntry(ZipEntry(path))
+    }
+
+    fun text(path: String, text: String, limit: Long, userData: Boolean = false) {
+        val bytes = text.toByteArray()
+        if (userData) data += bytes.size
+        checkLimit(bytes.size <= limit && data <= BACKUP_DATA_LIMIT)
+        start(path, bytes.size.toLong())
+        zip.write(bytes)
+        zip.closeEntry()
+    }
+
+    private fun file(path: String, file: File, size: Long, sha256: String? = null) {
+        require(file.isFile && file.length() == size)
+        start(path, size)
+        val hash = sha256?.let { MessageDigest.getInstance("SHA-256") }
+        val copied = file.inputStream().use { it.copyLimited(zip, size, message(R.string.backup_write_error), hash) }
+        require(copied == size && hash?.hexDigest() == sha256)
+        zip.closeEntry()
+    }
+
+    fun bundle(app: MiniApp, full: FullBackup) {
+        require(app.isNative && packageId.matches(app.id))
+        val prefix = "packages/${app.id}/"
+        val options = full.options(app)
+        val grants = full.grants(app)
+        val plan = readInstallPlan(app)
+        require(plan.options.map { it.id }.containsAll(options) && app.permissions.containsAll(grants))
+        val state = JSONObject().put("options", JSONArray(options.toList())).put("grants", JSONArray(grants.map { it.key }))
+        text(prefix + "state.json", state.toString(), 16 * 1024L)
+        var count = 0
+        for (asset in app.assets.walkTopDown().onFail { _, error -> throw error }.filter { it.isFile }) {
+            val path = asset.relativeTo(app.assets).invariantSeparatorsPath
+            require(validPackagePath(path) && asset.length() <= packageFileLimit(path))
+            checkLimit(++count <= PACKAGE_ENTRY_LIMIT)
+            file(prefix + "files/$path", asset, asset.length())
+        }
+        for (resource in plan.selectedResources(options)) {
+            val path = "downloads/${resource.path}"
+            file(prefix + path, File(app.directory, path), resource.bytes, resource.digest)
+        }
+    }
+}
+
 internal fun writeBackup(
-    output: OutputStream,
-    apps: List<MiniApp>,
-    catalog: List<CatalogApp>,
-    snapshot: (MiniApp) -> JSONObject
+    output: OutputStream, apps: List<MiniApp>, catalog: List<CatalogApp>,
+    full: FullBackup? = null, snapshot: (MiniApp) -> JSONObject
 ): Int {
     val index = JSONArray()
-    var total = 0L
     ZipOutputStream(output.buffered()).use { zip ->
-        fun put(path: String, text: String, limit: Long) {
-            val bytes = text.toByteArray()
-            total += bytes.size
-            if (bytes.size > limit || total > BACKUP_DATA_LIMIT) throw PackageError(message(R.string.backup_limit))
-            zip.putNextEntry(ZipEntry(path))
-            zip.write(bytes)
-            zip.closeEntry()
-        }
+        val writer = BackupWriter(zip)
         for (app in apps) {
             val data = snapshot(app)
-            if (data.length() == 0) continue
-            if (index.length() >= BACKUP_APPS) throw PackageError(message(R.string.backup_limit))
-            val encoded = data.toString()
-            storageValues(encoded)
-            put("apps/${app.id}.json", encoded, STORAGE_LIMIT)
-            index.put(JSONObject().put("id", app.id).put("version", app.version))
+            if (data.length() == 0 && full == null) continue
+            checkLimit(index.length() < BACKUP_APPS)
+            val record = JSONObject().put("id", app.id).put("version", app.version)
+            if (data.length() > 0) {
+                val encoded = data.toString()
+                storageValues(encoded)
+                writer.text("apps/${app.id}.json", encoded, STORAGE_LIMIT, userData = true)
+            }
+            if (full != null) {
+                record.put("data", data.length() > 0)
+                writer.bundle(app, full)
+            }
+            index.put(record)
         }
-        if (catalog.isNotEmpty()) put("catalog.json", encodeCatalog(catalog), CATALOG_LIMIT.toLong())
-        if (index.length() == 0 && catalog.isEmpty()) throw PackageError(message(R.string.backup_empty))
-        // Write the index last so an interrupted export cannot look like a smaller valid backup.
-        val manifest = JSONObject().put("format", BACKUP_FORMAT).put("version", BACKUP_VERSION)
+        if (catalog.isNotEmpty()) writer.text("catalog.json", encodeCatalog(catalog), CATALOG_LIMIT.toLong(), true)
+        if (index.length() == 0 && catalog.isEmpty() && full?.modules.isNullOrEmpty()) {
+            throw PackageError(message(R.string.backup_empty))
+        }
+        val manifest = JSONObject().put("format", BACKUP_FORMAT).put("version", if (full == null) BACKUP_VERSION else FULL_VERSION)
             .put("apps", index).put("catalog", catalog.isNotEmpty())
-        put("backup.json", manifest.toString(), INDEX_LIMIT)
+        if (full != null) {
+            checkLimit(full.modules.size <= MAX_MODULES)
+            val modules = JSONArray()
+            for (module in full.modules) {
+                val id = module.definition.id
+                writer.text("modules/$id.json", module.encoded, MODULE_LIMIT.toLong())
+                modules.put(JSONObject().put("id", id).put("enabled", module.enabled))
+            }
+            manifest.put("modules", modules)
+        }
+        // Writing the index last prevents interrupted exports from looking complete.
+        writer.text("backup.json", manifest.toString(), INDEX_LIMIT, userData = full == null)
     }
     return index.length()
 }
 
-/** Validate the entire archive before presenting a restore. No archive path is used as a local filename. */
-internal fun readBackup(input: InputStream, cacheDir: File): DataBackup {
-    val temp = File.createTempFile("integ-backup-", ".zip", cacheDir)
-    try {
-        temp.outputStream().buffered().use { input.copyLimited(it, BACKUP_FILE_LIMIT, message(R.string.backup_limit)) }
-        return ZipFile(temp).use { zip ->
-            require(zip.size() in 2..BACKUP_APPS + 2)
-            val entries = zip.entries().asSequence().associateBy { it.name }.toMutableMap()
-            require(entries.size == zip.size())
-            var total = 0L
-            fun read(path: String, limit: Long): String {
-                val entry = requireNotNull(entries.remove(path))
-                require(entry.size in 1..limit)
-                total += entry.size
-                if (total > BACKUP_DATA_LIMIT) throw PackageError(message(R.string.backup_limit))
-                val buffer = ByteArrayOutputStream(entry.size.toInt())
-                zip.getInputStream(entry).use { it.copyLimited(buffer, entry.size, message(R.string.backup_invalid)) }
-                val bytes = buffer.toByteArray()
-                require(bytes.size.toLong() == entry.size && CRC32().apply { update(bytes) }.value == entry.crc)
-                return bytes.decodeToString(throwOnInvalidSequence = true)
+private class BackupReader(private val zip: ZipFile) {
+    private val entries = zip.entries().asSequence().associateBy { it.name }.toMutableMap()
+    private var data = 0L
+    init {
+        require(entries.size == zip.size())
+        var total = 0L
+        for (entry in entries.values) {
+            require(!entry.isDirectory && entry.name.length <= 300 && entry.size in 0..FULL_LIMIT)
+            total += entry.size
+            checkLimit(total <= FULL_LIMIT)
+        }
+    }
+
+    fun complete() = require(entries.isEmpty())
+
+    private fun copy(path: String, output: OutputStream, limit: Long, resource: InstallResource? = null) {
+        val entry = requireNotNull(entries.remove(path))
+        require(entry.size in 0..limit)
+        val crc = CRC32()
+        val hash = resource?.let { MessageDigest.getInstance("SHA-256") }
+        val size = CheckedInputStream(zip.getInputStream(entry), crc).use {
+            it.copyLimited(output, entry.size, message(R.string.backup_invalid), hash)
+        }
+        require(size == entry.size && crc.value == entry.crc)
+        if (resource != null) require(size == resource.bytes && hash?.hexDigest() == resource.digest)
+    }
+
+    fun text(path: String, limit: Long, userData: Boolean = false): String {
+        val size = requireNotNull(entries[path]).size
+        require(size in 1..limit)
+        if (userData) data += size
+        checkLimit(data <= BACKUP_DATA_LIMIT)
+        val buffer = ByteArrayOutputStream(size.toInt())
+        copy(path, buffer, limit)
+        return buffer.toByteArray().decodeToString(throwOnInvalidSequence = true)
+    }
+
+    // Only validated relative paths inside a fresh private staging directory can become files.
+    fun bundle(id: String, version: String, staging: File, validate: (File) -> InstallPlan): SavedPackage {
+        val prefix = "packages/$id/"
+        val state = JSONObject(text(prefix + "state.json", 16 * 1024L))
+        val files = entries.keys.filter { it.startsWith(prefix + "files/") }
+        require(files.size in 1..PACKAGE_ENTRY_LIMIT)
+        for (name in files) {
+            val path = name.removePrefix(prefix + "files/")
+            require(validPackagePath(path))
+            val target = File(staging, "files/$path")
+            target.parentFile?.mkdirs()
+            require(target.createNewFile())
+            target.outputStream().use { copy(name, it, packageFileLimit(path)) }
+        }
+        val plan = validate(staging)
+        require(plan.app.id == id && plan.app.version == version && plan.app.isNative)
+        fun keys(field: String, permitted: Set<String>): Set<String> {
+            val array = state.getJSONArray(field)
+            require(array.length() <= permitted.size)
+            return buildSet {
+                for (i in 0 until array.length()) {
+                    val key = array.opt(i) as? String ?: error("Invalid key")
+                    require(key in permitted && add(key))
+                }
             }
-            val index = JSONObject(read("backup.json", INDEX_LIMIT))
+        }
+        val options = keys("options", plan.options.map { it.id }.toSet())
+        val grants = keys("grants", plan.app.permissions.map { it.key }.toSet())
+        for (resource in plan.selectedResources(options)) {
+            val path = "downloads/${resource.path}"
+            val target = File(staging, path)
+            target.parentFile?.mkdirs()
+            require(target.createNewFile())
+            target.outputStream().use { copy(prefix + path, it, resource.bytes, resource) }
+        }
+        return SavedPackage(plan, options, plan.app.permissions.filterTo(mutableSetOf()) { it.key in grants })
+    }
+
+    fun modules(records: JSONArray): List<InstalledModule> {
+        require(records.length() <= MAX_MODULES)
+        return List(records.length()) { i ->
+            val item = records.getJSONObject(i)
+            val id = item.textField("id", 80)
+            require(packageId.matches(id))
+            val encoded = text("modules/$id.json", MODULE_LIMIT.toLong())
+            val definition = parseModule(encoded)
+            require(definition.id == id)
+            InstalledModule(definition, encoded, item.opt("enabled") as Boolean)
+        }
+    }
+}
+
+/** The caller owns staged packages only after the entire archive passes validation. */
+internal fun readBackup(
+    input: InputStream, cacheDir: File,
+    stage: () -> File = { error("Missing staging directory") },
+    validate: (File) -> InstallPlan = { error("Missing package validator") }
+): DataBackup {
+    val temp = File.createTempFile("integ-backup-", ".zip", cacheDir)
+    val pending = mutableListOf<File>()
+    try {
+        temp.outputStream().buffered().use { input.copyLimited(it, FULL_LIMIT + 32 * MIB, message(R.string.backup_limit)) }
+        val result = ZipFile(temp).use { zip ->
+            checkLimit(zip.size() in 2..FULL_ENTRIES)
+            val reader = BackupReader(zip)
+            val source = reader.text("backup.json", INDEX_LIMIT)
+            val index = JSONObject(source)
             require(index.opt("format") == BACKUP_FORMAT)
-            if (index.opt("version") != BACKUP_VERSION) throw PackageError(message(R.string.backup_version))
+            val full = when (index.opt("version")) {
+                BACKUP_VERSION -> false
+                FULL_VERSION -> true
+                else -> throw PackageError(message(R.string.backup_version))
+            }
+            if (!full) checkLimit(temp.length() <= BACKUP_FILE_LIMIT && zip.size() <= BACKUP_APPS + 2)
             val records = index.getJSONArray("apps")
-            require(records.length() <= BACKUP_APPS)
+            checkLimit(records.length() <= BACKUP_APPS)
             val apps = List(records.length()) { position ->
                 val item = records.getJSONObject(position)
                 val id = item.textField("id", 80)
                 require(packageId.matches(id))
                 val version = item.textField("version", 40)
-                AppBackup(id, version, storageValues(read("apps/$id.json", STORAGE_LIMIT)))
+                val values = if (!full || (item.opt("data") as Boolean)) {
+                    storageValues(reader.text("apps/$id.json", STORAGE_LIMIT, true))
+                } else emptyMap()
+                val bundle = if (full) reader.bundle(id, version, stage().also { pending.add(it) }, validate) else null
+                AppBackup(id, version, values, bundle)
             }
             val catalog = when (index.opt("catalog")) {
-                true -> parseCatalog(read("catalog.json", CATALOG_LIMIT.toLong()))
+                true -> parseCatalog(reader.text("catalog.json", CATALOG_LIMIT.toLong(), true))
                 false -> emptyList()
                 else -> error("Invalid catalog flag")
             }
-            require(entries.isEmpty() && (apps.isNotEmpty() || catalog.isNotEmpty()))
-            DataBackup(apps, catalog)
+            val modules = if (full) reader.modules(index.getJSONArray("modules")) else emptyList()
+            reader.complete()
+            require(apps.isNotEmpty() || catalog.isNotEmpty() || modules.isNotEmpty())
+            DataBackup(apps, catalog, modules)
         }
+        pending.clear()
+        return result
     } catch (_: StackOverflowError) {
-        // Android's JSONObject parser has no nesting guard on older releases.
         throw PackageError(message(R.string.backup_invalid))
     } finally {
         temp.delete()
+        pending.forEach { it.deleteRecursively() }
     }
 }

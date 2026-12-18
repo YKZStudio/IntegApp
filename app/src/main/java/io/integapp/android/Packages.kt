@@ -65,6 +65,13 @@ internal fun validPackagePath(path: String): Boolean =
 
 private fun fileExtension(path: String): String = path.substringAfterLast('.', "").lowercase()
 
+internal fun packageFileLimit(path: String): Long = when {
+    path == "manifest.json" -> MANIFEST_LIMIT
+    path.startsWith("data/") -> PACKED_RESOURCE_LIMIT
+    fileExtension(path) in setOf("json", "png", "txt") -> 8 * MIB
+    else -> throw PackageError(message(R.string.error_package_extensions))
+}
+
 internal fun JSONObject.textField(key: String, max: Int, optional: Boolean = false): String {
     if (optional && !has(key)) return ""
     val value = opt(key) as? String ?: throw PackageError(message(R.string.error_manifest_string, key))
@@ -94,8 +101,7 @@ class IntegStore private constructor(context: Context) {
     fun find(instance: String): MiniApp? = all().find { it.instance == instance }
 
     internal fun prepare(input: InputStream, expected: CatalogApp?, progress: (InstallProgress) -> Unit): InstallPlan {
-        val staging = File(root, ".import-${UUID.randomUUID()}")
-        if (!staging.mkdir()) throw PackageError(message(R.string.error_install_directory))
+        val staging = newStaging()
         try {
             val digest = expected?.sha256?.let { MessageDigest.getInstance("SHA-256") }
             val archive = File(staging, "archive.zip")
@@ -111,26 +117,35 @@ class IntegStore private constructor(context: Context) {
             val files = File(staging, "files").apply { mkdir() }
             unpack(archive, files)
             check(archive.delete())
-            File(staging, "instance").writeText(UUID.randomUUID().toString())
-            val app = openRecord(staging)
-            if (!app.isNative) throw PackageError(message(R.string.error_package_native_format))
-            if (expected != null && (app.id != expected.id || app.version != expected.version)) {
-                throw PackageError(message(R.string.error_package_identity))
-            }
-            if (File(root, app.id).exists()) throw PackageError(message(R.string.error_package_already_installed_help))
-            NativeLayout.load(File(files, app.entry), app.permissions, files)
-            app.iconFile?.let { icon ->
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(icon.path, bounds)
-                if (bounds.outMimeType != "image/png" ||
-                    bounds.outWidth !in 1..512 || bounds.outHeight !in 1..512
-                ) throw PackageError(message(R.string.error_package_icon_size))
-            }
-            return readInstallPlan(app)
+            return validateStaged(staging, expected, allowExisting = false)
         } catch (error: Exception) {
             staging.deleteRecursively()
             throw error
         }
+    }
+
+    internal fun newStaging(): File = File(root, ".import-${UUID.randomUUID()}").also {
+        if (!it.mkdir()) throw PackageError(message(R.string.error_install_directory))
+    }
+
+    internal fun validateStaged(staging: File, expected: CatalogApp?, allowExisting: Boolean): InstallPlan {
+        val files = File(staging, "files")
+        File(staging, "instance").writeText(UUID.randomUUID().toString())
+        val app = openRecord(staging)
+        if (!app.isNative) throw PackageError(message(R.string.error_package_native_format))
+        if (expected != null && (app.id != expected.id || app.version != expected.version)) {
+            throw PackageError(message(R.string.error_package_identity))
+        }
+        if (!allowExisting && File(root, app.id).exists()) throw PackageError(message(R.string.error_package_already_installed_help))
+        NativeLayout.load(File(files, app.entry), app.permissions, files)
+        app.iconFile?.let { icon ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(icon.path, bounds)
+            if (bounds.outMimeType != "image/png" ||
+                bounds.outWidth !in 1..512 || bounds.outHeight !in 1..512
+            ) throw PackageError(message(R.string.error_package_icon_size))
+        }
+        return readInstallPlan(app)
     }
 
     internal fun finish(
@@ -165,21 +180,34 @@ class IntegStore private constructor(context: Context) {
                     throw PackageError(message(R.string.error_download_verification, item.path))
                 }
             }
-            val options = JSONObject()
-            plan.options.forEach { options.put(it.id, it.id in selection) }
-            writeObject(File(app.directory, "install.json"), JSONObject()
-                .put("options", options).put("acceptedLicense", plan.license != null))
             progress(InstallProgress(message(R.string.install_writing)))
-            return synchronized(this) {
-                val destination = File(root, app.id)
-                if (destination.exists()) throw PackageError(message(R.string.error_package_already_installed))
-                if (!app.directory.renameTo(destination)) throw PackageError(message(R.string.error_install_save))
-                app.copy(directory = destination)
-            }
+            return commitInstallation(plan, selection)
         } catch (error: Exception) {
             resourceDir.deleteRecursively()
             throw error
         }
+    }
+
+    internal fun commitInstallation(plan: InstallPlan, selection: Set<String>): MiniApp {
+        val app = plan.app
+        check(app.directory.parentFile == root && app.directory.name.startsWith(".import-"))
+        val options = JSONObject()
+        plan.options.forEach { options.put(it.id, it.id in selection) }
+        writeObject(File(app.directory, "install.json"), JSONObject()
+            .put("options", options).put("acceptedLicense", plan.license != null))
+        return synchronized(this) {
+            val destination = File(root, app.id)
+            if (destination.exists()) throw PackageError(message(R.string.error_package_already_installed))
+            if (!app.directory.renameTo(destination)) throw PackageError(message(R.string.error_install_save))
+            app.copy(directory = destination)
+        }
+    }
+
+    @Synchronized
+    internal fun installedOptions(app: MiniApp): Set<String> {
+        check(isCurrent(app))
+        val values = readObject(File(app.directory, "install.json")).optJSONObject("options") ?: return emptySet()
+        return values.keys().asSequence().filter { values.opt(it) == true }.toSet()
     }
 
     init {
@@ -262,12 +290,7 @@ class IntegStore private constructor(context: Context) {
                     throw PackageError(message(R.string.error_package_paths))
                 }
                 if (entry.isDirectory) continue
-                val limit = when {
-                    path == "manifest.json" -> MANIFEST_LIMIT
-                    path.startsWith("data/") -> PACKED_RESOURCE_LIMIT
-                    fileExtension(path) in setOf("json", "png", "txt") -> 8 * MIB
-                    else -> throw PackageError(message(R.string.error_package_extensions))
-                }
+                val limit = packageFileLimit(path)
                 if (entry.size !in 0..limit || entry.size > EXTRACT_LIMIT - total) {
                     throw PackageError(message(R.string.error_package_extract_size))
                 }
@@ -309,7 +332,14 @@ class IntegStore private constructor(context: Context) {
         val updated = grants(app).toMutableSet().apply {
             if (enabled) add(capability) else remove(capability)
         }
+        replaceGrants(app, updated)
+    }
+
+    @Synchronized
+    internal fun replaceGrants(app: MiniApp, updated: Set<Capability>) {
+        check(isCurrent(app) && app.permissions.containsAll(updated))
         writeObject(File(app.directory, "grants.json"), JSONObject().put("values", JSONArray(updated.map { it.key })))
+        check(grants(app) == updated)
     }
 
     @Synchronized
@@ -420,7 +450,7 @@ class IntegStore private constructor(context: Context) {
     }
 }
 
-private fun MessageDigest.hexDigest() = digest().joinToString("") { "%02x".format(it) }
+internal fun MessageDigest.hexDigest() = digest().joinToString("") { "%02x".format(it) }
 
 internal fun InputStream.copyLimited(
     output: OutputStream,

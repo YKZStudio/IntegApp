@@ -5,9 +5,9 @@
 ## 0.4
 
 - Install Quick note, Text tools and Counter offline from Apps without granting permissions.
-- Back up saved key/value data and the software catalog from Settings. Review IDs, versions and selections before restoring. Grants, modules and packages are not transferred.
+- Back up saved key/value data and the software catalog from Settings. Review IDs, versions and selections before restoring. Optional full backups add packages, options, downloads, in-app grants and modules.
 - Added 13 format-2 text, decimal arithmetic and conditional operations with packager validation. Skipped breakpoints no longer disable stepping in the next script. Continuous debugging copies fewer variables.
-- Android version code 22. Ship non-debuggable release APKs, check publishing certificates, run Python, JVM, lint and packaging checks in CI and follow a [physical device checklist](docs/DEVICE-REGRESSION.md).
+- Android version code 22. Ship non-debuggable release APKs with R8 optimization, obfuscation and resource shrinking, check publishing certificates, run Python, JVM, lint and packaging checks in CI and follow a [physical device checklist](docs/DEVICE-REGRESSION.md).
 
 ## 0.3.3.3
 

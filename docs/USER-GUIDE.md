@@ -40,10 +40,12 @@ Replace the example URL with your app package's HTTPS address. The `description`
 ## Backup and migration (0.4+)
 
 1. Save and close your apps. Choose **Settings → Backup and migration → Create backup**. Pick a location and verify the counts in the confirmation. Keep this unencrypted ZIP private: it may include personal data and catalog URLs. Keep your original packages and old device until you verify the transfer.
-2. Install trusted apps with matching IDs on the other device, ideally the same versions. If you need the catalog first, choose **Restore from file** and select only the catalog. Merging replaces entries with matching IDs. Install the apps, then reopen the same ZIP.
-3. Check names, IDs, versions and key counts. Only installed, same-version matches are preselected. Other versions require explicit selection; missing apps are listed but skipped. **Replace selected data** replaces each selected store completely, not key by key. Cancel to leave everything untouched. Each app commits separately; if interrupted, check the counts and reopen the apps to verify.
+2. **Default backup** includes non-empty saved stores and the catalog only. Install trusted matching apps on the other device, or merge the catalog first, install, then reopen the ZIP. Matching versions are preselected; other versions require selection and missing apps are skipped.
+3. **Full backup** also includes installed format-2 package files, installation options, downloads, in-app grants and modules in order with their on/off states, even for apps without saved data. Choose **Restore from file**, select missing apps for offline installation and review any licenses. Existing packages and installation options are kept. Merge the catalog and modules separately, replacing matching IDs. Nothing is preselected for full backups.
+4. Only restore grants from trusted backups. Replacing grants is optional per app and requires a new installation or identical installed package files. Otherwise new apps start without grants and installed apps keep theirs. Android permissions, the host Root switch and Shizuku / Dhizuku access must be configured separately.
+5. Check IDs, versions and key counts. **Restore selected items** replaces each selected store completely, including clearing data for empty snapshots. Cancel discards staged files. Apps commit separately; check completed items after interruptions.
 
-Backups include non-empty saved key/value stores and the software catalog only. Packages, downloaded assets, grants, host settings, modules, logs, shortcuts and unsaved text are excluded. Maximum: 256 apps, 16 MiB uncompressed total, 512 keys and 4 MiB per app. Do not import this ZIP as an app package. On 0.3.x, upgrade in place with the same signing key before creating your first backup.
+Limits: 256 apps, 16 MiB of data, 512 keys and 4 MiB per app. Full backups allow 2 GiB uncompressed, 32,768 files and 20 modules. Leave space for both the ZIP and staged files. Host settings, logs, shortcuts and unsaved text are excluded. Do not import this ZIP as an app package. Upgrade 0.3.x in place with the same certificate first.
 
 ## Language and appearance
 

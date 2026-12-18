@@ -47,7 +47,7 @@ internal fun SettingsScreen(
     statusMessage: UiText?,
     modifier: Modifier,
     busy: Boolean,
-    onExportBackup: () -> Unit,
+    onExportBackup: (Boolean) -> Unit,
     onImportBackup: () -> Unit,
     onImportModule: () -> Unit,
     onRefresh: () -> Unit,
@@ -67,6 +67,7 @@ internal fun SettingsScreen(
     val language = host.language
     val unlock = remember { DeveloperModeUnlock() }
     var showDeveloperNotice by rememberSaveable { mutableStateOf(false) }
+    var fullBackup by rememberSaveable { mutableStateOf(false) }
     var chooseColor by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 124.dp),
@@ -111,8 +112,10 @@ internal fun SettingsScreen(
         SettingsPanel(stringResource(R.string.backup_title)) {
             Text(stringResource(R.string.backup_help), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant)
+            RestoreItem(stringResource(R.string.backup_full), fullBackup) { fullBackup = it }
+            if (fullBackup) Text(stringResource(R.string.backup_full_help), style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onExportBackup, enabled = !busy) { Text(stringResource(R.string.backup_export)) }
+                FilledTonalButton(onClick = { onExportBackup(fullBackup) }, enabled = !busy) { Text(stringResource(R.string.backup_export)) }
                 TextButton(onClick = onImportBackup, enabled = !busy) { Text(stringResource(R.string.backup_import)) }
             }
         }

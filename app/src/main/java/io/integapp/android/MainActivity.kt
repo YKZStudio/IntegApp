@@ -65,7 +65,10 @@ class MainActivity : LocalizedActivity() {
         }
     }
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri?.scheme == "content") model.exportBackup(uri)
+        if (uri?.scheme == "content") model.exportBackup(uri, full = false)
+    }
+    private val saveFullBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri?.scheme == "content") model.exportBackup(uri, full = true)
     }
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri?.scheme == "content") model.previewBackup(uri)
@@ -109,7 +112,11 @@ class MainActivity : LocalizedActivity() {
                     settings = { modifier, openDeveloper ->
                         SettingsScreen(model.host, model.modules, model.services, statusMessage, modifier,
                             busy = model.busy,
-                            onExportBackup = { saveBackup.launch("IntegApp-${java.time.LocalDate.now()}.zip") },
+                            onExportBackup = { full ->
+                                val date = java.time.LocalDate.now()
+                                if (full) saveFullBackup.launch("IntegApp-full-$date.zip")
+                                else saveBackup.launch("IntegApp-$date.zip")
+                            },
                             onImportBackup = { openBackup.launch(arrayOf("*/*")) },
                             onImportModule = { openModule.launch(arrayOf("*/*")) },
                             onRefresh = model::refreshServices, onRequest = ::request, onManager = ::openManager,
@@ -320,7 +327,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     }
 
     private fun prepareInstall(load: () -> InstallPlan) {
-        if (busy || installPlan != null) return
+        if (busy || installPlan != null || restorePlan != null) return
         busy = true
         currentProgress.value = InstallProgress(message(R.string.install_preparing))
         logInstall("Started reading app package")
@@ -351,6 +358,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     }
 
     override fun onCleared() {
+        cancelRestore()
         // An unconfirmed review belongs to this model, which survives rotation.
         val plan = installPlan ?: return
         CoroutineScope(Dispatchers.IO).launch { plan.discardStaging() }
@@ -429,48 +437,76 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun exportBackup(uri: Uri) = transfer({ message(R.string.backup_write_error) }) {
+    fun exportBackup(uri: Uri, full: Boolean) = transfer({ message(R.string.backup_write_error) }) {
         val entries = catalogApps
         val count = withContext(Dispatchers.IO) {
             val installed = store.all()
             val output = checkNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt"))
-            writeBackup(output, installed, entries, store::storageSnapshot)
+            val extra = if (full) FullBackup(modules.entries.value, store::grants, store::installedOptions) else null
+            writeBackup(output, installed, entries, extra, store::storageSnapshot)
         }
         report(message(R.string.backup_saved, count, entries.size))
     }
 
     fun previewBackup(uri: Uri) = transfer({ message(R.string.backup_invalid) }) {
-        restorePlan = withContext(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val data = checkNotNull(app.contentResolver.openInputStream(uri)).use { readBackup(it, app.cacheDir) }
-            RestorePlan(data, store.all().associateBy { it.id })
+        var staged: DataBackup? = null
+        try {
+            restorePlan = withContext(Dispatchers.IO) {
+                val app = getApplication<Application>()
+                checkNotNull(app.contentResolver.openInputStream(uri)).use { input ->
+                    staged = readBackup(input, app.cacheDir, store::newStaging) {
+                        store.validateStaged(it, null, allowExisting = true)
+                    }
+                }
+                RestorePlan(checkNotNull(staged), store.all().associateBy { it.id })
+            }
+            staged = null
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { staged?.discard() }
         }
     }
 
-    fun cancelRestore() { restorePlan = null }
+    fun cancelRestore() {
+        val plan = restorePlan ?: return
+        restorePlan = null
+        CoroutineScope(Dispatchers.IO).launch { plan.backup.discard() }
+    }
 
-    fun restoreBackup(ids: Set<String>, includeCatalog: Boolean) {
+    fun restoreBackup(selection: RestoreSelection) {
+        if (busy || installPlan != null) return
         val plan = restorePlan ?: return
         restorePlan = null
         var restored = 0
         var merged = 0
-        transfer({ message(R.string.backup_restore_error, restored, merged) }) {
-            if (includeCatalog && plan.backup.catalog.isNotEmpty()) {
-                catalogApps = withContext(Dispatchers.IO) { catalog.merge(plan.backup.catalog) }
-                merged = plan.backup.catalog.size
-            }
-            // Each app commits independently. Report partial progress even on a late storage error.
-            withContext(Dispatchers.IO) {
-                for ((target, data) in plan.selected(ids)) {
-                    try {
-                        store.restoreData(target, data)
-                    } catch (failure: PackageError) {
-                        throw PackageError(message(R.string.backup_restore_error, restored, merged))
-                    }
-                    restored++
+        var moduleCount = 0
+        fun failed() = message(R.string.backup_restore_error, restored, merged, moduleCount)
+        transfer(::failed) {
+            try {
+                if (selection.catalog && plan.backup.catalog.isNotEmpty()) {
+                    catalogApps = withContext(Dispatchers.IO) { catalog.merge(plan.backup.catalog) }
+                    merged = plan.backup.catalog.size
                 }
+                withContext(Dispatchers.IO) {
+                    for (saved in plan.backup.apps) {
+                        if (saved.id !in selection.apps) continue
+                        plan.restore(store, saved, selection)
+                        restored++
+                    }
+                    if (selection.modules) {
+                        modules.merge(plan.backup.modules)
+                        moduleCount = plan.backup.modules.size
+                    }
+                }
+                report(message(R.string.backup_restored, restored, merged, moduleCount))
+            } catch (error: PackageError) {
+                throw PackageError(failed())
+            } finally {
+                apps = withContext(NonCancellable + Dispatchers.IO) {
+                    plan.backup.discard()
+                    store.all()
+                }
+                refreshAuthorization()
             }
-            report(message(R.string.backup_restored, restored, merged))
         }
     }
 

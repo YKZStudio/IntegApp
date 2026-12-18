@@ -1,21 +1,30 @@
 <resources>
     <string name="backup_title">备份与迁移</string>
-    <string name="backup_help">将已保存的应用数据和软件库目录导出为未加密的 ZIP，请妥善保管。换机时，先安装可信的集成应用，再恢复数据。备份不含应用包、权限、模块和日志。</string>
+    <string name="backup_help">将应用数据和软件库导出为未加密的 ZIP，请妥善保管。仅备份数据时，请在恢复前先安装可信的应用。</string>
     <string name="backup_export">创建备份</string>
     <string name="backup_import">从文件恢复</string>
     <string name="backup_saved">已备份 %1$d 个应用的数据和 %2$d 条软件库记录。</string>
     <string name="backup_write_error">备份失败，请检查可用空间并丢弃未完成的文件。</string>
-    <string name="backup_empty">还没有已保存的应用数据或软件库记录。</string>
+    <string name="backup_empty">当前选项下没有可备份的内容。</string>
     <string name="backup_invalid">未能读取 IntegApp 备份，请检查文件后重试。</string>
-    <string name="backup_limit">备份超出 256 个应用或 16 MiB 数据上限。</string>
+    <string name="backup_limit">备份超出上限：256 个应用、16 MiB 数据、32,768 个文件或总计 2 GiB。</string>
     <string name="backup_version">暂不支持此备份格式版本。</string>
     <string name="backup_review">确认恢复内容</string>
-    <string name="backup_warning">将覆盖所选应用的全部已保存数据。请核对包名和版本，只选择可信的应用。不同版本的数据格式可能不兼容。缺少的应用需先安装。</string>
+    <string name="backup_warning">只恢复可信的备份。所选应用的已保存数据将被覆盖，空快照也会清空数据。已安装的包本体会保留，请核对版本和授权。</string>
     <string name="backup_catalog">合并 %1$d 条软件库记录，替换同 ID 的条目</string>
     <string name="backup_app">%1$s · %2$d 条数据</string>
     <string name="backup_missing">%1$s · %2$s · 未安装</string>
     <string name="backup_version_change">备份版 %1$s → 已安装版 %2$s</string>
-    <string name="backup_confirm">覆盖所选数据</string>
-    <string name="backup_restored">已恢复 %1$d 个应用的数据和 %2$d 条软件库记录。</string>
-    <string name="backup_restore_error">恢复中断，已完成 %1$d 个应用和 %2$d 条软件库记录。请检查可用空间和已安装的应用。</string>
+    <string name="backup_confirm">恢复所选内容</string>
+    <string name="backup_restored">已恢复 %1$d 个应用、%2$d 条软件库记录和 %3$d 个模块。</string>
+    <string name="backup_restore_error">恢复中断。已完成 %1$d 个应用、%2$d 条软件库记录和 %3$d 个模块。请检查存储空间、已安装的应用及模块上限。</string>
+    <string name="backup_full">完全备份</string>
+    <string name="backup_full_help">同时备份已安装的应用包、安装选项、下载资源、应用内授权及模块。Android 系统和外部服务授权需另行确认。总量上限 2 GiB。</string>
+    <string name="backup_install">安装 %1$s 并恢复 %2$d 条数据</string>
+    <string name="backup_grants">将应用内授权替换为：%1$s</string>
+    <string name="backup_revoke">清空应用内授权</string>
+    <string name="backup_grants_mismatch">应用包内容不同，保留当前授权。</string>
+    <string name="backup_modules">合并 %1$d 个模块及其启用状态，替换同 ID 模块</string>
+    <string name="backup_on">已启用</string>
+    <string name="backup_off">已停用</string>
 </resources>

@@ -41,11 +41,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Test, lint and build unsigned release
         run: ./gradlew --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
-      - name: Check packaged manifest
+      - name: Check packaged manifest and R8 obfuscation
         run: |
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test "$(apkanalyzer manifest debuggable "$apk")" = false
           test "$(apkanalyzer manifest application-id "$apk")" = io.integapp.android
+          mapping=app/build/outputs/mapping/release/mapping.txt
+          test -s "$mapping"
+          awk '/^io\.integapp\.android\.[^ ]+ -> / {sub(/:$/, "", $3); if ($1 != $3) renamed++} END {exit !renamed}' "$mapping"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:

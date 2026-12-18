@@ -1,21 +1,30 @@
 <resources>
     <string name="backup_title">Backup and migration</string>
-    <string name="backup_help">Save app data and the software catalog to an unencrypted ZIP. Keep it private. On another device, reinstall trusted apps before restoring their data. Packages, permissions, modules and logs are excluded.</string>
+    <string name="backup_help">Save app data and the catalog to an unencrypted ZIP. Keep it private. For data-only backups, reinstall trusted apps before restoring.</string>
     <string name="backup_export">Create backup</string>
     <string name="backup_import">Restore from file</string>
     <string name="backup_saved">Backup complete. Apps: %1$d · Catalog entries: %2$d</string>
     <string name="backup_write_error">Backup failed. Check available space and discard the incomplete file.</string>
-    <string name="backup_empty">No saved app data or catalog entries to back up.</string>
+    <string name="backup_empty">Nothing to back up with these options.</string>
     <string name="backup_invalid">Could not read this IntegApp backup. Check the file and try again.</string>
-    <string name="backup_limit">The backup exceeds 256 apps or 16 MiB of data.</string>
+    <string name="backup_limit">Backup limit exceeded: 256 apps, 16 MiB of data, 32,768 files or 2 GiB total.</string>
     <string name="backup_version">This backup format version is not supported.</string>
     <string name="backup_review">Review before restoring</string>
-    <string name="backup_warning">Replace all saved data in the selected apps. Check their IDs and versions. Only select trusted apps; other versions may use a different data format. Missing apps must be installed first.</string>
+    <string name="backup_warning">Use trusted backups only. Selected apps lose all current saved data, even for empty snapshots. Existing packages are kept. Check versions and review grants before restoring.</string>
     <string name="backup_catalog">Merge catalog (entries: %1$d), replacing matching IDs</string>
     <string name="backup_app">%1$s · Saved keys: %2$d</string>
     <string name="backup_missing">%1$s · %2$s · Not installed</string>
     <string name="backup_version_change">Backup %1$s → installed %2$s</string>
-    <string name="backup_confirm">Replace selected data</string>
-    <string name="backup_restored">Restore complete. Apps: %1$d · Catalog entries: %2$d</string>
-    <string name="backup_restore_error">Restore stopped. Apps restored: %1$d · Catalog entries: %2$d. Check storage and installed apps.</string>
+    <string name="backup_confirm">Restore selected items</string>
+    <string name="backup_restored">Restored: %1$d apps · %2$d catalog entries · %3$d modules</string>
+    <string name="backup_restore_error">Restore stopped. Completed: %1$d apps · %2$d catalog entries · %3$d modules. Check storage, installed apps and module limits.</string>
+    <string name="backup_full">Full backup</string>
+    <string name="backup_full_help">Also include installed app packages, installation options, downloaded resources, in-app grants and modules. Android and service access must be granted separately. Up to 2 GiB total.</string>
+    <string name="backup_install">Install %1$s and restore %2$d keys</string>
+    <string name="backup_grants">Replace in-app grants with: %1$s</string>
+    <string name="backup_revoke">Clear in-app grants</string>
+    <string name="backup_grants_mismatch">Package contents differ. Grants will be kept unchanged.</string>
+    <string name="backup_modules">Merge %1$d modules and their on/off states, replacing matching IDs</string>
+    <string name="backup_on">Enabled</string>
+    <string name="backup_off">Disabled</string>
 </resources>

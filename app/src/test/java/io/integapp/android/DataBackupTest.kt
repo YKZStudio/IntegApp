@@ -93,7 +93,7 @@ class DataBackupTest {
             index.replace("false", "true"), index.replace("backup", "package"),
             index.replace("]", ", {\"id\":\"test.note\",\"version\":\"1\"}]")
         )) assertThrows(Exception::class.java) { read(zip(manifest = invalid)) }
-        val future = assertThrows(PackageError::class.java) { read(zip(index.replace(":1,", ":2,"))) }
+        val future = assertThrows(PackageError::class.java) { read(zip(index.replace(":1,", ":3,"))) }
         assertEquals(R.string.backup_version, future.text.id)
     }
 
