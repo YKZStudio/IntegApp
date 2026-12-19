@@ -38,6 +38,20 @@ class PackageTest(unittest.TestCase):
                 self.build()
         self.assertEqual(original, self.output.read_bytes())
 
+    def test_raw_path_brackets_rejected_like_catalog_url(self):
+        # CatalogUrlTest covers the same addresses in the Kotlin installer.
+        item = dict(path="dict.txt", bytes=5, sha256="a" * 64)
+        self.manifest["downloads"] = [item]
+        for url in ("https://example.org/dict%5B1%5D.txt", "https://[2001:db8::1]/a",
+                    "https://example.org/a?items[]=1"):
+            with self.subTest(url=url):
+                item["url"] = url
+                self.build()
+        for url in ("https://example.org/dict[1].txt", "https://example.org/a[", "https://[2001:db8::1]/a]"):
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, "invalid HTTPS download URL"):
+                item["url"] = url
+                self.build()
+
     def test_script_operation_matches_runtime(self):
         self.write("ui.json", {"widgets": [], "scripts": "logic.json"})
         step = dict(op=" status ", value="ok")
@@ -125,9 +139,11 @@ class PackageTest(unittest.TestCase):
             self.script([short] * 65)
 
     def test_duplicate_widgets_rejected(self):
-        (self.source / "ui.json").write_text('{"widgets":[],"widgets":[]}', encoding="utf-8")
-        with self.assertRaises(ValueError):
-            self.build()
+        for layout in ('{"widgets":[],"widgets":[]}',
+                       '{"widgets":[{"type":"text","text":"original","text":"replacement"}]}'):
+            with self.subTest(layout=layout), self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+                (self.source / "ui.json").write_text(layout, encoding="utf-8")
+                self.build()
 
 
 class DebugClientTest(unittest.TestCase):

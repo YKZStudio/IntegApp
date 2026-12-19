@@ -6,11 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.util.AtomicFile
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
@@ -69,12 +72,21 @@ import java.io.InputStreamReader
 import java.nio.charset.CharacterCodingException
 import java.util.UUID
 
+// Android matches document tasks by component and URI, not extras. Keep an installation's
+// editor separate from the host task, even for older pinned shortcuts that clear the host stack.
+internal fun runnerIntent(context: Context, instance: String): Intent =
+    Intent(context, RunnerActivity::class.java)
+        .setData("integapp://runner/$instance".toUri())
+        .setFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .putExtra(EXTRA_INSTANCE, instance)
+
 class RunnerActivity : LocalizedActivity() {
     private val host by lazy { HostState.get(this) }
     private val store by lazy { IntegStore.get(this) }
     private val app by lazy { intent.getStringExtra(EXTRA_INSTANCE)?.let(store::find) }
     private var layout by mutableStateOf<NativeLayout?>(null)
-    private val fields = mutableStateMapOf<String, String>()
+    private val fields = mutableStateMapOf<String, TextFieldValue>()
+    private var overLimitField by mutableStateOf<String?>(null)
     private val drafts = mutableMapOf<String, String>()
     private var draftId: String? = null
     private fun draftFile(id: String) = AtomicFile(File(cacheDir, "runner-drafts/$id.json"))
@@ -115,7 +127,9 @@ class RunnerActivity : LocalizedActivity() {
         enableEdgeToEdge()
         activeWidget = savedInstanceState?.getInt("widget", -1) ?: -1
         val restoredAction = NativeAction.entries.find { it.name == savedInstanceState?.getString("pending") }
-        if (restoredAction != null) pending = Pending(restoredAction, savedInstanceState?.getString("target"))
+        if (restoredAction != null) {
+            pending = Pending(restoredAction, savedInstanceState?.getString("target"), savedInstanceState?.getString("writeText"))
+        }
         draftId = savedInstanceState?.getString("draftId")?.takeIf { id ->
             runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
         }
@@ -178,9 +192,18 @@ class RunnerActivity : LocalizedActivity() {
                                                 } else MaterialTheme.typography.bodyLarge)
                                                 is NativeWidget.Picture -> app?.let { AppPicture(store, it, widget) }
                                                 is NativeWidget.Input -> OutlinedTextField(
-                                                    value = fields[widget.id].orEmpty(),
-                                                    onValueChange = { value -> setValue(widget.id, value.takeUtf16(INPUT_LIMIT)) },
+                                                    value = fields.getValue(widget.id),
+                                                    onValueChange = { editValue(widget.id, it) },
                                                     readOnly = busy,
+                                                    isError = overLimitField == widget.id,
+                                                    supportingText = if (overLimitField == widget.id) {
+                                                        {
+                                                            Text(
+                                                                stringResource(R.string.runner_input_limit, INPUT_LIMIT),
+                                                                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                                            )
+                                                        }
+                                                    } else null,
                                                     label = { Text(widget.label) },
                                                     singleLine = widget.lines == 1,
                                                     minLines = minOf(widget.lines, visibleInputLines),
@@ -222,6 +245,16 @@ class RunnerActivity : LocalizedActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A task in Recents can outlive uninstall or replacement by a new instance.
+        val current = app
+        if (current == null || !store.isCurrent(current)) {
+            Toast.makeText(this, R.string.runner_uninstalled, Toast.LENGTH_SHORT).show()
+            if (isTaskRoot) finishAndRemoveTask() else finish()
         }
     }
 
@@ -284,6 +317,8 @@ class RunnerActivity : LocalizedActivity() {
         pending?.let {
             outState.putString("pending", it.action.name)
             outState.putString("target", it.target)
+            // One bounded field (at most 16 KiB), independent of the evictable draft cache.
+            outState.putString("writeText", it.writeText)
         }
     }
 
@@ -317,7 +352,8 @@ class RunnerActivity : LocalizedActivity() {
                         }
                     }
                     val initial = loaded.fields.mapValues { (id, field) ->
-                        edited[id] ?: field.key?.let { (stored.opt(it) as? String).orEmpty().takeUtf16(INPUT_LIMIT) }.orEmpty()
+                        val value = edited[id] ?: field.key?.let { (stored.opt(it) as? String).orEmpty().takeUtf16(INPUT_LIMIT) }.orEmpty()
+                        TextFieldValue(value)
                     }
                     Triple(loaded, initial, edited)
                 }
@@ -336,8 +372,21 @@ class RunnerActivity : LocalizedActivity() {
         }
     }
 
+    private fun editValue(id: String, proposed: TextFieldValue) {
+        val previous = fields.getValue(id)
+        val edit = inputEdit(previous, proposed)
+        fields[id] = edit.value
+        if (edit.rejected) {
+            overLimitField = id
+        } else if (edit.value.text != previous.text) {
+            overLimitField = null
+            drafts[id] = edit.value.text
+        }
+    }
+
     private fun setValue(id: String, value: String) {
-        fields[id] = value
+        if (overLimitField == id) overLimitField = null
+        fields[id] = TextFieldValue(value)
         drafts[id] = value
     }
 
@@ -345,9 +394,10 @@ class RunnerActivity : LocalizedActivity() {
         if (busy || pending != null) return
         val action = button.action
         val target = button.target
-        val content = fields[target].orEmpty()
+        val snapshot = fields[target]?.text
         complete(action) { current ->
             action.permission?.let { requireAllowed(current, it) }
+            val content = if (action.needsField) checkNotNull(snapshot) else ""
             when (action) {
                 NativeAction.Save, NativeAction.Restore -> {
                     val field = checkNotNull(layout?.fields?.get(target))
@@ -378,7 +428,7 @@ class RunnerActivity : LocalizedActivity() {
                     getString(R.string.runner_notified)
                 }
                 NativeAction.Camera, NativeAction.OpenFile, NativeAction.SaveFile -> {
-                    pending = Pending(action, target)
+                    pending = Pending(action, target, writeText = if (action == NativeAction.SaveFile) content else null)
                     try {
                         when (action) {
                             NativeAction.Camera -> takePhoto.launch(null)
@@ -401,13 +451,13 @@ class RunnerActivity : LocalizedActivity() {
 
     private suspend fun runScript(current: MiniApp, id: String): String {
         val steps = checkNotNull(layout?.scripts?.get(id))
-        val initial = fields.toMap()
+        val initial = fields.mapValues { it.value.text }
         val debugging = ConsolePolicy.active(host.developerTools.value.scriptDebugger, current.debuggable)
         val result = withContext(Dispatchers.IO) {
             if (debugging) debugScript(store, current, id, steps, initial, debugger)
             else executeScript(store, current, steps, initial)
         }
-        for ((id, value) in result.fields) if (fields[id] != value) setValue(id, value)
+        for ((id, value) in result.fields) if (fields[id]?.text != value) setValue(id, value)
         return result.status ?: getString(R.string.runner_script_done)
     }
 
@@ -505,7 +555,7 @@ class RunnerActivity : LocalizedActivity() {
                 setValue(target, value)
                 getString(R.string.runner_file_read)
             } else {
-                val value = fields[target].orEmpty()
+                val value = request.writeText ?: throw PackageError(message(R.string.runner_file_snapshot_missing))
                 withContext(Dispatchers.IO) {
                     val stream = contentResolver.openOutputStream(uri, "wt") ?: throw PackageError(message(R.string.error_file_write))
                     stream.bufferedWriter(Charsets.UTF_8).use { it.write(value) }
@@ -548,7 +598,7 @@ class RunnerActivity : LocalizedActivity() {
         val open = Intent(this, MainActivity::class.java)
             .setAction(ACTION_OPEN_MINIAPP)
             .setData("integapp://notification/${app.instance}".toUri())
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_INSTANCE, app.instance)
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE)
         manager.notify(app.instance, 1, Notification.Builder(this, app.instance)
@@ -561,7 +611,7 @@ class RunnerActivity : LocalizedActivity() {
             .build())
     }
 
-    private data class Pending(val action: NativeAction, val target: String?)
+    private data class Pending(val action: NativeAction, val target: String?, val writeText: String?)
 }
 
 /** Share of the runner column that the expanded debug console keeps. */

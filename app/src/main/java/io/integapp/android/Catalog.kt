@@ -25,8 +25,10 @@ internal class Catalog(context: Context) {
 
     fun importFrom(input: InputStream): List<CatalogApp> = merge(parseCatalog(input.readCatalogText()))
 
+    fun previewMerge(incoming: List<CatalogApp>): String = encodeCatalog((incoming + entries()).distinctBy { it.id })
+
     fun merge(incoming: List<CatalogApp>): List<CatalogApp> {
-        val encoded = encodeCatalog((incoming + entries()).distinctBy { it.id })
+        val encoded = previewMerge(incoming)
         if (!prefs.edit().putString("index", encoded).commit()) throw PackageError(message(R.string.error_catalog_save))
         return entries()
     }
@@ -76,7 +78,7 @@ private fun InputStream.readCatalogText(): String {
         if (output.size() + count > CATALOG_LIMIT) throw PackageError(message(R.string.error_catalog_size))
         output.write(buffer, 0, count)
     }
-    return output.toString(Charsets.UTF_8.name()).removePrefix("\uFEFF")
+    return output.toByteArray().decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
 }
 
 internal fun catalogUrl(value: String): URL {

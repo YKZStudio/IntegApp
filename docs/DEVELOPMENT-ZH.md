@@ -11,6 +11,8 @@ python3 -m unittest discover -s tools -v
 
 宿主最低支持 Android 8.0。Python 3.10+ 用于测试打包、内置应用与调试客户端。推送源码、提交 PR 或手动运行 CI 会执行以上检查，并核对 APK 包名与不可调试属性、留存测试和 Lint 报告。默认输出 `app/build/outputs/apk/release/app-release-unsigned.apk`，签名前不能安装。应用包和脚本见[应用包格式](PACKAGE-FORMAT-ZH.md)，软件库目录见[使用指南](USER-GUIDE-ZH.md#软件库)。
 
+日常 CI 包含备份故障注入、回滚恢复、编辑长度和导入校验回归测试。测试使用临时目录和模拟的 Android 文件、偏好设置接口，不会接触设备数据。可用 `./gradlew :app:testReleaseUnitTest --tests '*Backup*'` 单独检查备份。系统文件选择器、Activity 重建和真实存储仍需真机验证。
+
 release 开启 R8 优化、混淆与资源裁剪。CI 检查映射文件中实际发生的应用类改名，并保存未签名 APK 七天。请将对应构建的 `app/build/outputs/mapping/release/mapping.txt` 与 APK 摘要一起私下归档，便于用 Retrace 还原崩溃堆栈。
 
 官方 APK 自 0.3.3 起改用新的签名证书。它取代 3.2.1 使用的证书，Android 无法在 3.2.1 及更早版本上直接覆盖安装：请先保留 `.integapp` 安装包，导出各集成应用支持导出的数据，卸载旧版 IntegApp，安装新版后再重新导入。卸载会清除 IntegApp 的本地数据，包括设置和已安装的集成应用。

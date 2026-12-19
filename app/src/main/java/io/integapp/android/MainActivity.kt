@@ -132,7 +132,7 @@ class MainActivity : LocalizedActivity() {
                     }
                 )
                 Installer(model)
-                model.restorePlan?.let { RestoreReview(it, model::cancelRestore, model::restoreBackup) }
+                model.restorePlan?.let { RestoreReview(it, model::cancelRestore, model::restoreBackup, model.busy, model.restoreError) }
             }
         }
         if (savedInstanceState == null) receiveShortcut(intent)
@@ -204,7 +204,7 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun openMiniApp(instance: String) {
-        startActivity(Intent(this, RunnerActivity::class.java).putExtra(EXTRA_INSTANCE, instance))
+        startActivity(runnerIntent(this, instance))
     }
 
     private fun pinShortcut(app: MiniApp) {
@@ -219,7 +219,7 @@ class MainActivity : LocalizedActivity() {
         }
         val shortcutIntent = Intent(this, MainActivity::class.java)
             .setAction(ACTION_OPEN_MINIAPP)
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_INSTANCE, app.instance)
         val bitmap = app.iconFile?.let { BitmapFactory.decodeFile(it.path) }
         val icon = bitmap?.let { Icon.createWithBitmap(it) } ?: Icon.createWithResource(this, R.drawable.ic_integapp)
@@ -282,6 +282,8 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     }
 
     fun importModule(open: () -> InputStream) {
+        if (busy || restorePlan != null || installPlan != null) return
+        busy = true
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { modules.import(open()) }
@@ -290,6 +292,8 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                 throw cancelled
             } catch (error: Exception) {
                 report((error as? PackageError)?.text ?: message(R.string.module_invalid))
+            } finally {
+                busy = false
             }
         }
     }
@@ -439,16 +443,18 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     fun exportBackup(uri: Uri, full: Boolean) = transfer({ message(R.string.backup_write_error) }) {
         val entries = catalogApps
-        val count = withContext(Dispatchers.IO) {
-            val installed = store.all()
+        val extra = if (full) FullBackup(modules.entries.value, store::grants, store::installedOptions, store::validatePackage) else null
+        val (count, legacyCount) = withContext(Dispatchers.IO) {
+            val installed = store.backupApps()
             val output = checkNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt"))
-            val extra = if (full) FullBackup(modules.entries.value, store::grants, store::installedOptions) else null
-            writeBackup(output, installed, entries, extra, store::storageSnapshot)
+            writeBackup(output, installed, entries, extra, store::storageSnapshot) to installed.count { !it.isNative }
         }
-        report(message(R.string.backup_saved, count, entries.size))
+        val summary = message(R.string.backup_saved, count, entries.size, extra?.modules?.size ?: 0)
+        report(if (full && legacyCount > 0) message(R.string.backup_legacy_summary, summary, legacyCount) else summary)
     }
 
     fun previewBackup(uri: Uri) = transfer({ message(R.string.backup_invalid) }) {
+        restoreError = null
         var staged: DataBackup? = null
         try {
             restorePlan = withContext(Dispatchers.IO) {
@@ -472,9 +478,31 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         CoroutineScope(Dispatchers.IO).launch { plan.backup.discard() }
     }
 
+    var restoreError by mutableStateOf<UiText?>(null)
+        private set
+
     fun restoreBackup(selection: RestoreSelection) {
         if (busy || installPlan != null) return
         val plan = restorePlan ?: return
+        busy = true
+        restoreError = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { plan.preflight(selection, modules, catalog) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Keep the review open so the user can deselect the conflicting group.
+                restoreError = (error as? PackageError)?.text ?: message(R.string.backup_invalid)
+                return@launch
+            } finally {
+                busy = false
+            }
+            if (restorePlan === plan) commitRestore(plan, selection)
+        }
+    }
+
+    private fun commitRestore(plan: RestorePlan, selection: RestoreSelection) {
         restorePlan = null
         var restored = 0
         var merged = 0
@@ -499,7 +527,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                 }
                 report(message(R.string.backup_restored, restored, merged, moduleCount))
             } catch (error: PackageError) {
-                throw PackageError(failed())
+                throw PackageError(message(R.string.backup_stop_reason, failed(), error.text))
             } finally {
                 apps = withContext(NonCancellable + Dispatchers.IO) {
                     plan.backup.discard()

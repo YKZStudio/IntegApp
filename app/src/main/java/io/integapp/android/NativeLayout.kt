@@ -48,14 +48,12 @@ internal class NativeLayout private constructor(
             try {
                 val nodes = mutableListOf<NativeWidget>()
                 var scriptsPath: String? = null
-                var widgetArraySeen = false
                 JsonReader(file.reader(Charsets.UTF_8)).use { reader ->
+                    val seen = mutableSetOf<String>()
                     reader.beginObject()
                     while (reader.hasNext()) {
-                        when (reader.nextName()) {
+                        when (reader.nextUniqueName(seen)) {
                             "widgets" -> {
-                                if (widgetArraySeen) throw PackageError(message(R.string.error_layout_widget_array))
-                                widgetArraySeen = true
                                 reader.beginArray()
                                 while (reader.hasNext()) nodes.add(reader.readWidget(permissions))
                                 reader.endArray()
@@ -65,7 +63,7 @@ internal class NativeLayout private constructor(
                         }
                     }
                     reader.endObject()
-                    if (!widgetArraySeen || reader.peek() != JsonToken.END_DOCUMENT) {
+                    if ("widgets" !in seen || reader.peek() != JsonToken.END_DOCUMENT) {
                         throw PackageError(message(R.string.error_layout_widget_array))
                     }
                 }
@@ -98,11 +96,18 @@ internal class NativeLayout private constructor(
 private val fieldId = Regex("[a-zA-Z][a-zA-Z0-9_]{0,39}")
 private val widgetStringFields = setOf("type", "text", "path", "label", "id", "storageKey", "action", "target", "script")
 
+private fun JsonReader.nextUniqueName(seen: MutableSet<String>): String {
+    val key = nextName()
+    if (!seen.add(key)) throw PackageError(message(R.string.error_layout_widget_array))
+    return key
+}
+
 private fun JsonReader.readWidget(permissions: Set<Capability>): NativeWidget {
     val values = JSONObject()
+    val seen = mutableSetOf<String>()
     beginObject()
     while (hasNext()) {
-        val key = nextName()
+        val key = nextUniqueName(seen)
         val type = peek()
         when {
             key in widgetStringFields && type == JsonToken.STRING -> values.put(key, nextString())

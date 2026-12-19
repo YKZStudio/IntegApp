@@ -16,7 +16,7 @@ class FullBackupTest {
     @get:Rule val temp = TemporaryFolder()
     private val module = """{"id":"demo.theme","format":1,"name":"Theme","host":{"hideCatalog":true}}"""
     private val modules = listOf(InstalledModule(parseModule(module), module, true))
-    private val full = FullBackup(modules, { setOf(Capability.Camera) }, { setOf("extras") })
+    private val full = FullBackup(modules, { setOf(Capability.Camera) }, { setOf("extras") }, ::readInstallPlan)
     private val asset = byteArrayOf(1, 0, -1, 12)
     private val sha256 = MessageDigest.getInstance("SHA-256").apply { update(asset) }.hexDigest()
     private val manifest = """{"id":"test.note","format":2,"version":"1","name":"Note","entry":"layout.json",
@@ -128,8 +128,51 @@ class FullBackupTest {
         }
     }
 
+    @Test fun failedSecondValidationDiscardsAllStagedPackages() {
+        val second = app.copy(id = "test.second", directory = temp.newFolder("second"))
+        app.directory.copyRecursively(second.directory, overwrite = true)
+        File(second.assets, "manifest.json").writeText(manifest.replace(app.id, second.id))
+        val out = ByteArrayOutputStream()
+        writeBackup(out, listOf(app, second), emptyList(), full) { JSONObject() }
+        val visited = mutableListOf<String>()
+        val failure = assertThrows(PackageError::class.java) {
+            readBackup(out.toByteArray().inputStream(), cache,
+                { java.nio.file.Files.createTempDirectory(cache.toPath(), ".import-").toFile() }) { dir ->
+                val id = JSONObject(File(dir, "files/manifest.json").readText()).getString("id")
+                visited.add(id)
+                if (id == second.id) throw PackageError(message(R.string.error_layout_file))
+                readInstallPlan(app.copy(directory = dir))
+            }
+        }
+        assertEquals(R.string.error_layout_file, failure.text.id)
+        assertEquals(listOf(app.id, second.id), visited)
+        assertTrue(cache.listFiles()!!.isEmpty())
+        assertArrayEquals(asset, File(app.directory, "downloads/tiles/image.bin").readBytes())
+    }
+
+    @Test fun disabledOptionDoesNotRequireOrTransferItsResource() {
+        check(File(app.directory, "downloads/tiles/image.bin").delete())
+        val out = ByteArrayOutputStream()
+        writeBackup(out, listOf(app), emptyList(), full.copy(options = { emptySet() })) { JSONObject() }
+        val backup = decode(out.toByteArray())
+        val bundle = checkNotNull(backup.apps.single().bundle)
+        assertTrue(bundle.options.isEmpty())
+        assertFalse(File(bundle.plan.app.directory, "downloads").exists())
+        backup.discard()
+        assertTrue(cache.listFiles()!!.isEmpty())
+    }
+
+    @Test fun corruptModuleEncodingFailsAfterPackageValidationAndCleansCache() {
+        val malformed = rewrite(encode()) { path, bytes ->
+            path to if (path.startsWith("modules/")) bytes + 0xc3.toByte() else bytes
+        }
+        assertThrows(java.nio.charset.CharacterCodingException::class.java) { decode(malformed) }
+        assertTrue(cache.listFiles()!!.isEmpty())
+    }
+
     @Test fun neverExportCorruptedDownload() {
         File(app.directory, "downloads/tiles/image.bin").writeBytes(ByteArray(4))
-        assertThrows(Exception::class.java) { encode() }
+        val error = assertThrows(PackageError::class.java) { encode() }
+        assertEquals(message(R.string.backup_damaged, app.id), error.text)
     }
 }

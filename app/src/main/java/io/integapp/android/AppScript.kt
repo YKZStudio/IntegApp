@@ -6,6 +6,7 @@ import org.json.JSONTokener
 import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.nio.charset.CharacterCodingException
 
 internal enum class ScriptOp(val wire: String, val numeric: Boolean = false) {
     SetField("field.set"), ReadData("data.get"), WriteData("data.put"), RemoveData("data.remove"),
@@ -177,7 +178,12 @@ internal class ScriptRun(
             ScriptOp.ReadAsset -> {
                 val file = dataFile(step.name) ?: throw PackageError(message(R.string.error_script_missing_file, step.name))
                 if (file.length() > 32 * 1024) throw PackageError(message(R.string.error_script_asset_size))
-                write(file.readText())
+                val text = try {
+                    file.readBytes().decodeToString(throwOnInvalidSequence = true)
+                } catch (_: CharacterCodingException) {
+                    throw PackageError(message(R.string.error_file_encoding))
+                }
+                write(text)
             }
             ScriptOp.Status -> status = value.takeUtf16(400)
             ScriptOp.IfEqual -> condition(value == other)

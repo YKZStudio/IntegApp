@@ -1,0 +1,4 @@
+<resources>
+    <string name="runner_input_limit">文字超出 %1$d 个 UTF-16 单元的上限，已保留原文。</string>
+    <string name="runner_file_snapshot_missing">找不到保存时的原文，未写入文件。请核对文字后重新保存。</string>
+</resources>

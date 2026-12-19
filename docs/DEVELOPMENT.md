@@ -13,6 +13,8 @@ python3 -m unittest discover -s tools -v
 
 Python 3.10+ runs packager, built-in app and debugger client tests. CI runs these checks on source pushes, pull requests and manual dispatch, checks the package ID and non-debuggable manifest, and archives test and lint reports. The default output `app/build/outputs/apk/release/app-release-unsigned.apk` must be signed before installation. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
 
+Regular CI includes backup fault injection, rollback recovery, input limits and import validation. These tests use temporary directories and mocked Android file and preference APIs, not device data. Run `./gradlew :app:testReleaseUnitTest --tests '*Backup*'` to check backups alone. Device checks are still required for document pickers, Activity recreation and physical storage.
+
 Release builds enable R8 optimization, obfuscation and resource shrinking. CI verifies actual app class renaming and retains the unsigned APK for seven days. Privately archive `app/build/outputs/mapping/release/mapping.txt` with its matching APK digest for Retrace.
 
 Official APKs from 0.3.3 onward use a new signing certificate. It replaces the certificate used by 3.2.1, so Android cannot upgrade a 3.2.1 or older install in place: keep your `.integapp` packages, export data where the integrated app supports it, uninstall the old IntegApp, install the new build, and import the packages again. Uninstalling removes IntegApp's local data, including settings and installed integrated apps.

@@ -97,6 +97,18 @@ class IntegStore private constructor(context: Context) {
         .mapNotNull { record -> runCatching { openRecord(record) }.getOrNull() }
         .sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
 
+    // Unlike the library UI, a backup must never silently omit an unreadable installation.
+    @Synchronized
+    internal fun backupApps(): List<MiniApp> = checkNotNull(root.listFiles())
+        .filter { it.isDirectory && packageId.matches(it.name) }
+        .map { directory ->
+            try {
+                openRecord(directory)
+            } catch (_: Exception) {
+                throw PackageError(message(R.string.backup_damaged, directory.name))
+            }
+        }.sortedBy { it.id }
+
     @Synchronized
     fun find(instance: String): MiniApp? = all().find { it.instance == instance }
 
@@ -129,7 +141,6 @@ class IntegStore private constructor(context: Context) {
     }
 
     internal fun validateStaged(staging: File, expected: CatalogApp?, allowExisting: Boolean): InstallPlan {
-        val files = File(staging, "files")
         File(staging, "instance").writeText(UUID.randomUUID().toString())
         val app = openRecord(staging)
         if (!app.isNative) throw PackageError(message(R.string.error_package_native_format))
@@ -137,7 +148,11 @@ class IntegStore private constructor(context: Context) {
             throw PackageError(message(R.string.error_package_identity))
         }
         if (!allowExisting && File(root, app.id).exists()) throw PackageError(message(R.string.error_package_already_installed_help))
-        NativeLayout.load(File(files, app.entry), app.permissions, files)
+        return validatePackage(app)
+    }
+
+    internal fun validatePackage(app: MiniApp): InstallPlan {
+        NativeLayout.load(File(app.assets, app.entry), app.permissions, app.assets)
         app.iconFile?.let { icon ->
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(icon.path, bounds)
@@ -193,8 +208,13 @@ class IntegStore private constructor(context: Context) {
         check(app.directory.parentFile == root && app.directory.name.startsWith(".import-"))
         val options = JSONObject()
         plan.options.forEach { options.put(it.id, it.id in selection) }
-        writeObject(File(app.directory, "install.json"), JSONObject()
-            .put("options", options).put("acceptedLicense", plan.license != null))
+        val record = File(app.directory, "install.json")
+        writeObject(record, JSONObject().put("options", options).put("acceptedLicense", plan.license != null))
+        val saved = readObject(record)
+        val flags = saved.optJSONObject("options")
+        if (saved.opt("acceptedLicense") != (plan.license != null) || flags == null ||
+            flags.length() != plan.options.size || plan.options.any { flags.opt(it.id) != (it.id in selection) }
+        ) throw PackageError(message(R.string.error_install_save))
         return synchronized(this) {
             val destination = File(root, app.id)
             if (destination.exists()) throw PackageError(message(R.string.error_package_already_installed))
@@ -229,6 +249,7 @@ class IntegStore private constructor(context: Context) {
     }
 
     private fun openRecord(record: File): MiniApp {
+        if (!record.name.startsWith(".import-")) RestoreFiles(record).recover()
         val manifestFile = File(record, "files/manifest.json")
         if (!manifestFile.isFile || manifestFile.length() !in 1..MANIFEST_LIMIT) {
             throw PackageError(message(R.string.error_manifest_missing))
@@ -398,17 +419,36 @@ class IntegStore private constructor(context: Context) {
     }
 
     @Synchronized
-    internal fun restoreData(app: MiniApp, saved: AppBackup) {
+    internal fun restoreData(app: MiniApp, saved: AppBackup, grants: Set<Capability>?) {
         if (app.id != saved.id || !isCurrent(app)) throw PackageError(message(R.string.error_app_removed))
-        val file = File(app.directory, "storage.json")
-        // Recover interrupted writes, but allow a valid backup to repair malformed local JSON.
-        val previous = try { readObject(file) } catch (_: org.json.JSONException) { null }
-        val data = JSONObject(saved.values)
-        if (previous?.toString() == data.toString()) return
-        saveStorage(file, data)
-        // AtomicFile.finishWrite can log a failed rename instead of throwing.
-        val stored = readObject(file)
-        check(stored.length() == saved.values.size && saved.values.all { (key, value) -> stored.opt(key) == value })
+        if (grants != null) check(app.permissions.containsAll(grants))
+        // Resolve any interrupted AtomicFile writes before renaming the live files. Do not
+        // parse the old JSON: a restore should still be able to repair a damaged store.
+        fun settle(name: String) {
+            val path = File(app.directory, name)
+            try {
+                AtomicFile(path).openRead().close()
+            } catch (missing: FileNotFoundException) {
+                if (path.exists()) throw missing
+            }
+            check(!File(app.directory, "$name.bak").exists())
+        }
+        settle("storage.json")
+        if (grants != null) settle("grants.json")
+        RestoreFiles(app.directory).replace(grants != null) { staged ->
+            val data = File(staged, "storage.json")
+            saveStorage(data, JSONObject(saved.values))
+            // AtomicFile.finishWrite may log a failed rename instead of throwing.
+            val stored = readObject(data)
+            check(data.isFile && stored.length() == saved.values.size && saved.values.all { (k, v) -> stored.opt(k) == v })
+            if (grants != null) {
+                val file = File(staged, "grants.json")
+                val keys = grants.map { it.key }
+                writeObject(file, JSONObject().put("values", JSONArray(keys)))
+                val actual = readObject(file).optJSONArray("values")
+                check(actual != null && actual.length() == keys.size && keys.indices.all { actual.opt(it) == keys[it] })
+            }
+        }
     }
 
     @Synchronized
@@ -419,8 +459,10 @@ class IntegStore private constructor(context: Context) {
         removed.deleteRecursively()
     }
 
+    @Synchronized
     internal fun isCurrent(app: MiniApp): Boolean =
-        runCatching { File(app.directory, "instance").readText() == app.instance }.getOrDefault(false)
+        runCatching { File(app.directory, "instance").readText() == app.instance &&
+            !File(app.directory, ".restore-undo").exists() }.getOrDefault(false)
 
     private fun readObject(path: File): JSONObject =
         try {

@@ -117,7 +117,7 @@ internal fun ScriptDebuggerPanel(
         if (reply.isNotBlank()) {
             add(
                 TerminalLine(
-                    reply.takeUtf16(16_000),
+                    reply.limitDebugOutput(),
                     if (reply.startsWith("Error") || reply.startsWith("Permission denied") || reply.startsWith("Unknown"))
                         ConsoleWarning else ConsoleWhite
                 )

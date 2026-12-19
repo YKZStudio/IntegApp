@@ -3,7 +3,12 @@
     <string name="backup_help">Save app data and the catalog to an unencrypted ZIP. Keep it private. For data-only backups, reinstall trusted apps before restoring.</string>
     <string name="backup_export">Create backup</string>
     <string name="backup_import">Restore from file</string>
-    <string name="backup_saved">Backup complete. Apps: %1$d · Catalog entries: %2$d</string>
+    <string name="backup_saved">Backup complete. Apps: %1$d · Catalog entries: %2$d · Modules: %3$d</string>
+    <string name="backup_legacy_summary">%1$s Legacy apps: %2$d. Only non-empty data was included for these apps, not their packages.</string>
+    <string name="backup_legacy_data">Legacy app: data only. Install the app first.</string>
+    <string name="backup_damaged">Missing or invalid files for %1$s. Check the app and discard this incomplete backup.</string>
+    <string name="backup_rollback_error">Rollback failed for %1$s. Keep your backup, check free space and restart to retry rollback.</string>
+    <string name="backup_stop_reason">%1$s %2$s</string>
     <string name="backup_write_error">Backup failed. Check available space and discard the incomplete file.</string>
     <string name="backup_empty">Nothing to back up with these options.</string>
     <string name="backup_invalid">Could not read this IntegApp backup. Check the file and try again.</string>
@@ -19,7 +24,7 @@
     <string name="backup_restored">Restored: %1$d apps · %2$d catalog entries · %3$d modules</string>
     <string name="backup_restore_error">Restore stopped. Completed: %1$d apps · %2$d catalog entries · %3$d modules. Check storage, installed apps and module limits.</string>
     <string name="backup_full">Full backup</string>
-    <string name="backup_full_help">Also include installed app packages, installation options, downloaded resources, in-app grants and modules. Android and service access must be granted separately. Up to 2 GiB total.</string>
+    <string name="backup_full_help">Include format 2 packages, options, downloads, in-app grants and modules. Legacy apps include only non-empty data and must be installed before restore. Android and service access must be granted separately. Up to 2 GiB total.</string>
     <string name="backup_install">Install %1$s and restore %2$d keys</string>
     <string name="backup_grants">Replace in-app grants with: %1$s</string>
     <string name="backup_revoke">Clear in-app grants</string>

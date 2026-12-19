@@ -9,6 +9,11 @@ import org.json.JSONObject
 import kotlin.coroutines.coroutineContext
 import java.util.Locale
 
+private const val DEBUG_OUTPUT_LIMIT = 16_000
+
+internal fun String.limitDebugOutput(notice: String = "\n… [output truncated]"): String =
+    if (length <= DEBUG_OUTPUT_LIMIT) this else takeUtf16(DEBUG_OUTPUT_LIMIT - notice.length) + notice
+
 internal data class ScriptPause(
     val script: String,
     val line: Int,
@@ -101,11 +106,11 @@ internal class ScriptDebugger {
             "vars" -> state.pause?.let { frame ->
                 buildString {
                     for ((key, value) in frame.fields) {
-                        if (length >= 16_000) break
                         if (isNotEmpty()) append('\n')
                         append(key).append(" = ").append(JSONObject.quote(value))
+                        if (length > DEBUG_OUTPUT_LIMIT) break
                     }
-                }.takeUtf16(16_000).ifEmpty { "No input variables." }
+                }.limitDebugOutput("\n… [output truncated; use get FIELD]").ifEmpty { "No input variables." }
             } ?: "No paused script."
             "get" -> {
                 val field = parts.getOrNull(1)

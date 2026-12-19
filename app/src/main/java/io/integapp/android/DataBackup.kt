@@ -28,11 +28,13 @@ private const val FULL_ENTRIES = 32_768
 internal data class FullBackup(
     val modules: List<InstalledModule>,
     val grants: (MiniApp) -> Set<Capability>,
-    val options: (MiniApp) -> Set<String>
+    val options: (MiniApp) -> Set<String>,
+    val validate: (MiniApp) -> InstallPlan
 )
 internal data class SavedPackage(val plan: InstallPlan, val options: Set<String>, val grants: Set<Capability>)
 internal data class AppBackup(
-    val id: String, val version: String, val values: Map<String, String>, val bundle: SavedPackage? = null
+    val id: String, val version: String, val values: Map<String, String>, val bundle: SavedPackage? = null,
+    val legacyDataOnly: Boolean = false
 )
 internal data class DataBackup(
     val apps: List<AppBackup>, val catalog: List<CatalogApp>, val modules: List<InstalledModule> = emptyList()
@@ -70,11 +72,18 @@ private fun sameAssets(a: MiniApp, b: MiniApp): Boolean {
 }
 
 internal class RestorePlan(val backup: DataBackup, val targets: Map<String, MiniApp>) {
+    // ViewModel retains this identity across rotation but not across new previews.
+    val reviewId = java.util.UUID.randomUUID().toString()
     val grantTargets = backup.apps.mapNotNull { saved ->
         val app = saved.bundle?.plan?.app ?: return@mapNotNull null
         val target = targets[saved.id]
         saved.id.takeIf { app.permissions.isNotEmpty() && (target == null || sameAssets(target, app)) }
     }.toSet()
+
+    fun preflight(selection: RestoreSelection, modules: Modules, catalog: Catalog) {
+        if (selection.modules) modules.previewMerge(backup.modules)
+        if (selection.catalog) catalog.previewMerge(backup.catalog)
+    }
 
     fun restore(store: IntegStore, saved: AppBackup, selection: RestoreSelection) {
         check(saved.id in selection.apps)
@@ -86,8 +95,7 @@ internal class RestorePlan(val backup: DataBackup, val targets: Map<String, Mini
             check(saved.id in grantTargets)
             checkNotNull(bundle).grants
         } else null
-        store.restoreData(target, saved)
-        if (grants != null) store.replaceGrants(target, grants)
+        store.restoreData(target, saved, grants)
         if (existing == null) {
             checkNotNull(bundle)
             store.commitInstallation(bundle.plan, bundle.options)
@@ -95,7 +103,7 @@ internal class RestorePlan(val backup: DataBackup, val targets: Map<String, Mini
     }
 
     // A different version may use a different storage schema. Let the user opt in explicitly.
-    val defaults = backup.apps.filter { it.bundle == null && targets[it.id]?.version == it.version }.map { it.id }
+    val defaults = backup.apps.filter { !it.legacyDataOnly && it.bundle == null && targets[it.id]?.version == it.version }.map { it.id }
 
     // Resolve only against the instances shown to the user, never a later reinstall of the same ID.
     fun selected(ids: Set<String>): List<Pair<MiniApp, AppBackup>> = backup.apps.mapNotNull { saved ->
@@ -166,10 +174,18 @@ private class BackupWriter(private val zip: ZipOutputStream) {
     fun bundle(app: MiniApp, full: FullBackup) {
         require(app.isNative && packageId.matches(app.id))
         val prefix = "packages/${app.id}/"
-        val options = full.options(app)
-        val grants = full.grants(app)
-        val plan = readInstallPlan(app)
-        require(plan.options.map { it.id }.containsAll(options) && app.permissions.containsAll(grants))
+        val options: Set<String>
+        val grants: Set<Capability>
+        val plan: InstallPlan
+        try {
+            options = full.options(app)
+            grants = full.grants(app)
+            require(File(app.assets, app.entry).isFile)
+            plan = full.validate(app)
+            require(plan.options.map { it.id }.containsAll(options) && app.permissions.containsAll(grants))
+        } catch (error: Exception) {
+            throw PackageError(message(R.string.backup_damaged, app.id)).apply { initCause(error) }
+        }
         val state = JSONObject().put("options", JSONArray(options.toList())).put("grants", JSONArray(grants.map { it.key }))
         text(prefix + "state.json", state.toString(), 16 * 1024L)
         var count = 0
@@ -181,7 +197,11 @@ private class BackupWriter(private val zip: ZipOutputStream) {
         }
         for (resource in plan.selectedResources(options)) {
             val path = "downloads/${resource.path}"
-            file(prefix + path, File(app.directory, path), resource.bytes, resource.digest)
+            try {
+                file(prefix + path, File(app.directory, path), resource.bytes, resource.digest)
+            } catch (error: IllegalArgumentException) {
+                throw PackageError(message(R.string.backup_damaged, app.id)).apply { initCause(error) }
+            }
         }
     }
 }
@@ -195,7 +215,8 @@ internal fun writeBackup(
         val writer = BackupWriter(zip)
         for (app in apps) {
             val data = snapshot(app)
-            if (data.length() == 0 && full == null) continue
+            // Legacy WebView apps cannot be reinstalled. Keep their non-empty data only.
+            if (data.length() == 0 && (full == null || !app.isNative)) continue
             checkLimit(index.length() < BACKUP_APPS)
             val record = JSONObject().put("id", app.id).put("version", app.version)
             if (data.length() > 0) {
@@ -205,7 +226,7 @@ internal fun writeBackup(
             }
             if (full != null) {
                 record.put("data", data.length() > 0)
-                writer.bundle(app, full)
+                if (app.isNative) writer.bundle(app, full) else record.put("legacyDataOnly", true)
             }
             index.put(record)
         }
@@ -344,16 +365,19 @@ internal fun readBackup(
             if (!full) checkLimit(temp.length() <= BACKUP_FILE_LIMIT && zip.size() <= BACKUP_APPS + 2)
             val records = index.getJSONArray("apps")
             checkLimit(records.length() <= BACKUP_APPS)
+            val seenIds = mutableSetOf<String>()
             val apps = List(records.length()) { position ->
                 val item = records.getJSONObject(position)
                 val id = item.textField("id", 80)
-                require(packageId.matches(id))
+                require(packageId.matches(id) && seenIds.add(id))
                 val version = item.textField("version", 40)
                 val values = if (!full || (item.opt("data") as Boolean)) {
                     storageValues(reader.text("apps/$id.json", STORAGE_LIMIT, true))
                 } else emptyMap()
-                val bundle = if (full) reader.bundle(id, version, stage().also { pending.add(it) }, validate) else null
-                AppBackup(id, version, values, bundle)
+                val legacy = item.has("legacyDataOnly")
+                if (legacy) require(full && item.opt("legacyDataOnly") == true && values.isNotEmpty())
+                val bundle = if (full && !legacy) reader.bundle(id, version, stage().also { pending.add(it) }, validate) else null
+                AppBackup(id, version, values, bundle, legacy)
             }
             val catalog = when (index.opt("catalog")) {
                 true -> parseCatalog(reader.text("catalog.json", CATALOG_LIMIT.toLong(), true))

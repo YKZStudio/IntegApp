@@ -1,5 +1,6 @@
 package io.integapp.android
 
+import android.os.Bundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,13 +61,33 @@ internal fun Installer(model: LibraryModel) {
     }
 }
 
+private class InstallChecks(selected: Set<String>, accepted: Boolean = false) {
+    var selected by mutableStateOf(selected)
+    var accepted by mutableStateOf(accepted)
+}
+
+// rememberSaveable inputs invalidate live state, but are not checked when restoring a Bundle.
+private fun installChecksSaver(instance: String) = Saver<InstallChecks, Bundle>(
+    save = { checks ->
+        Bundle().apply {
+            putString("instance", instance)
+            putStringArrayList("selected", ArrayList(checks.selected))
+            putBoolean("accepted", checks.accepted)
+        }
+    },
+    restore = { state ->
+        if (state.getString("instance") != instance) null
+        else InstallChecks(state.getStringArrayList("selected").orEmpty().toSet(), state.getBoolean("accepted"))
+    }
+)
+
 @Composable
 private fun InstallReview(plan: InstallPlan, cancel: () -> Unit, finish: (Set<String>, Boolean) -> Unit) {
-    var chosen by rememberSaveable(plan.app.instance) {
-        mutableStateOf(plan.options.filter { it.enabledByDefault }.map { it.id })
+    val checks = rememberSaveable(plan.app.instance, saver = installChecksSaver(plan.app.instance)) {
+        InstallChecks(plan.options.filter { it.enabledByDefault }.map { it.id }.toSet())
     }
-    var accepted by rememberSaveable(plan.app.instance) { mutableStateOf(false) }
-    val selected = chosen.toSet()
+    val selected = checks.selected
+    val accepted = checks.accepted
     val resources = plan.selectedResources(selected)
     AlertDialog(
         onDismissRequest = cancel,
@@ -91,7 +113,7 @@ private fun InstallReview(plan: InstallPlan, cancel: () -> Unit, finish: (Set<St
                             if (bytes > 0) "${option.label} · ${sizeLabel(bytes)}" else option.label,
                             option.id in selected
                         ) { checked ->
-                            chosen = if (checked) chosen + option.id else chosen - option.id
+                            checks.selected = if (checked) checks.selected + option.id else checks.selected - option.id
                         }
                     }
                 }
@@ -103,7 +125,7 @@ private fun InstallReview(plan: InstallPlan, cancel: () -> Unit, finish: (Set<St
                 plan.license?.let { license ->
                     Text(stringResource(R.string.install_license), style = MaterialTheme.typography.titleMedium)
                     SelectionContainer { Text(license, style = MaterialTheme.typography.bodySmall) }
-                    InstallCheck(stringResource(R.string.install_accept_license), accepted) { accepted = it }
+                    InstallCheck(stringResource(R.string.install_accept_license), accepted) { checks.accepted = it }
                 }
             }
         },

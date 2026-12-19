@@ -97,6 +97,67 @@ class DataBackupTest {
         assertEquals(R.string.backup_version, future.text.id)
     }
 
+    @Test fun appCountBoundaryRoundTripsAndOverflowHasNoCompletionIndex() {
+        val apps = List(256) { note.copy(id = "test.note$it") }
+        val data = JSONObject().put("note", "value")
+        val valid = ByteArrayOutputStream()
+        assertEquals(256, writeBackup(valid, apps, emptyList()) { data })
+        assertEquals(apps.map { it.id }, read(valid.toByteArray()).apps.map { it.id })
+
+        val interrupted = ByteArrayOutputStream()
+        val error = assertThrows(PackageError::class.java) {
+            writeBackup(interrupted, apps + other, emptyList()) { data }
+        }
+        assertEquals(R.string.backup_limit, error.text.id)
+        ZipInputStream(interrupted.toByteArray().inputStream()).use { stream ->
+            assertFalse(generateSequence { stream.nextEntry?.name }.contains("backup.json"))
+        }
+        assertThrows(IllegalArgumentException::class.java) { read(interrupted.toByteArray()) }
+    }
+
+    @Test fun exactStoreLimitsSurviveUnicodeRoundTrip() {
+        val map = (1 until STORAGE_ENTRIES).associate { "k$it" to "" } +
+            ("键".repeat(STORAGE_KEY_LIMIT) to "😀".repeat(STORAGE_VALUE_LIMIT / 2))
+        val out = ByteArrayOutputStream()
+        writeBackup(out, listOf(note), emptyList()) { JSONObject(map) }
+        assertEquals(map, read(out.toByteArray()).apps.single().values)
+    }
+
+    @Test fun interruptedDocumentReadRemovesPartialCacheFileAndPreservesCause() {
+        val error = java.io.IOException("provider closed")
+        val stream = object : java.io.ByteArrayInputStream(zip()) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (pos > 0) throw error
+                return super.read(b, off, minOf(16, len))
+            }
+        }
+        val failure = assertThrows(java.io.IOException::class.java) { readBackup(stream, temp.root) }
+        assertTrue(error === failure)
+        assertTrue(temp.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun rejectsCrcMismatchEvenIfTheChangedDataIsValidJson() {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { out ->
+            for ((name, content) in mapOf("backup.json" to index, "apps/test.note.json" to """{"note":"original"}""")) {
+                val data = content.toByteArray()
+                out.putNextEntry(ZipEntry(name).apply {
+                    method = ZipEntry.STORED
+                    size = data.size.toLong()
+                    crc = java.util.zip.CRC32().apply { update(data) }.value
+                })
+                out.write(data)
+                out.closeEntry()
+            }
+        }
+        val archive = bytes.toByteArray()
+        assertEquals("original", read(archive).apps.single().values["note"])
+        val offset = archive.toString(Charsets.ISO_8859_1).indexOf("original")
+        check(offset >= 0)
+        archive[offset] = 'O'.code.toByte()
+        assertThrows(IllegalArgumentException::class.java) { read(archive) }
+    }
+
     @Test fun rejectsTruncationAndInvalidOrExcessiveDataBeforeRestore() {
         val valid = zip()
         assertThrows(Exception::class.java) { read(valid.copyOf(valid.size - 10)) }

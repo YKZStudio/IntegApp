@@ -33,15 +33,17 @@ internal class Modules private constructor(context: Context) {
     private val current = MutableStateFlow(read())
     val entries = current.asStateFlow()
 
-    @Synchronized
     fun import(input: InputStream) {
         val output = ByteArrayOutputStream()
         input.use { it.copyLimited(output, MODULE_LIMIT.toLong(), message(R.string.module_invalid)) }
-        val encoded = output.toString("UTF-8").removePrefix("\uFEFF")
+        val encoded = output.toByteArray().decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
         val def = parseModule(encoded)
-        if (current.value.any { it.definition.id == def.id }) throw PackageError(message(R.string.module_duplicate))
-        if (current.value.size >= MAX_MODULES) throw PackageError(message(R.string.module_limit))
-        save(current.value + InstalledModule(def, encoded, false))
+        // Never hold the UI switches' monitor while waiting on a document provider.
+        synchronized(this) {
+            if (current.value.any { it.definition.id == def.id }) throw PackageError(message(R.string.module_duplicate))
+            if (current.value.size >= MAX_MODULES) throw PackageError(message(R.string.module_limit))
+            save(current.value + InstalledModule(def, encoded, false))
+        }
     }
 
     @Synchronized
@@ -52,19 +54,25 @@ internal class Modules private constructor(context: Context) {
     @Synchronized
     fun remove(id: String) = save(current.value.filterNot { it.definition.id == id })
 
-    @Synchronized
-    fun merge(restored: List<InstalledModule>) {
+    fun previewMerge(restored: List<InstalledModule>): List<InstalledModule> {
         val ids = restored.map { it.definition.id }.toSet()
         val merged = current.value.filterNot { it.definition.id in ids } + restored
         if (merged.size > MAX_MODULES) throw PackageError(message(R.string.module_limit))
-        save(merged)
+        return merged
     }
 
-    private fun save(list: List<InstalledModule>) {
+    @Synchronized
+    fun merge(restored: List<InstalledModule>) = save(previewMerge(restored), durable = true)
+
+    private fun save(list: List<InstalledModule>, durable: Boolean = false) {
         val records = JSONArray(list.map {
             JSONObject().put("definition", it.encoded).put("enabled", it.enabled)
         })
-        prefs.edit { putString("list", records.toString()) }
+        if (durable) {
+            check(prefs.edit().putString("list", records.toString()).commit())
+        } else {
+            prefs.edit { putString("list", records.toString()) }
+        }
         current.value = list
     }
 

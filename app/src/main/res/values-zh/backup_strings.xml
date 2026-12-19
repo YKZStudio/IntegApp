@@ -3,7 +3,12 @@
     <string name="backup_help">将应用数据和软件库导出为未加密的 ZIP，请妥善保管。仅备份数据时，请在恢复前先安装可信的应用。</string>
     <string name="backup_export">创建备份</string>
     <string name="backup_import">从文件恢复</string>
-    <string name="backup_saved">已备份 %1$d 个应用的数据和 %2$d 条软件库记录。</string>
+    <string name="backup_saved">已备份 %1$d 个应用、%2$d 条软件库记录和 %3$d 个模块。</string>
+    <string name="backup_legacy_summary">%1$s 另请注意：%2$d 个旧格式应用仅保留非空数据，未包含包本体。</string>
+    <string name="backup_legacy_data">旧格式应用：仅恢复数据，需事先安装。</string>
+    <string name="backup_damaged">应用 %1$s 的文件不完整或格式有误。备份未完成，请检查应用并丢弃本次文件。</string>
+    <string name="backup_rollback_error">恢复 %1$s 时回滚失败。请保留备份，检查可用空间并重启应用以重试回滚。</string>
+    <string name="backup_stop_reason">%1$s %2$s</string>
     <string name="backup_write_error">备份失败，请检查可用空间并丢弃未完成的文件。</string>
     <string name="backup_empty">当前选项下没有可备份的内容。</string>
     <string name="backup_invalid">未能读取 IntegApp 备份，请检查文件后重试。</string>
@@ -19,7 +24,7 @@
     <string name="backup_restored">已恢复 %1$d 个应用、%2$d 条软件库记录和 %3$d 个模块。</string>
     <string name="backup_restore_error">恢复中断。已完成 %1$d 个应用、%2$d 条软件库记录和 %3$d 个模块。请检查存储空间、已安装的应用及模块上限。</string>
     <string name="backup_full">完全备份</string>
-    <string name="backup_full_help">同时备份已安装的应用包、安装选项、下载资源、应用内授权及模块。Android 系统和外部服务授权需另行确认。总量上限 2 GiB。</string>
+    <string name="backup_full_help">同时备份格式 2 应用包、安装选项、下载资源、应用内授权及模块。旧格式应用仅备份非空数据，需先安装才能恢复。Android 系统和外部服务授权需另行确认。总量上限 2 GiB。</string>
     <string name="backup_install">安装 %1$s 并恢复 %2$d 条数据</string>
     <string name="backup_grants">将应用内授权替换为：%1$s</string>
     <string name="backup_revoke">清空应用内授权</string>

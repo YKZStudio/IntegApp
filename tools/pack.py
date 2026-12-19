@@ -139,8 +139,10 @@ def validate_install(manifest, entries):
         size = item.get("bytes")
         address = text(item, "url", 2048)
         url = urlsplit(address)
+        # As in java.net.URI, brackets must be escaped in paths, not in IPv6 hosts.
         # Accessing .port also validates numeric syntax and the upper bound.
         if (url.scheme != "https" or not url.hostname or url.username is not None or url.port == 0
+                or "[" in url.path or "]" in url.path
                 or "#" in address or any(c.isspace() for c in address)
                 or re.search(r'%(?![0-9a-fA-F]{2})|[<>"{}|\\^`]', address)):
             raise ValueError("invalid HTTPS download URL")

@@ -1,5 +1,7 @@
 package io.integapp.android
 
+import android.util.JsonReader
+import android.util.JsonToken
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -11,6 +13,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.mockConstruction
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
+import java.io.Reader
 
 class AppScriptTest {
     @get:Rule val assets = TemporaryFolder()
@@ -120,6 +128,34 @@ class AppScriptTest {
         assertEquals("true", result.fields["b"])
         file.writeBytes(ByteArray(32 * 1024 + 1))
         assertThrows(PackageError::class.java) { program(steps).finish() }
+    }
+
+    @Test fun assetTextChecksUtf8BeforeLimitingTheField() {
+        val step = """{"op":"asset.text","path":"sample.txt","target":"a"}"""
+        val file = assets.newFile("sample.txt")
+        file.writeText("文字😀\uFFFD")
+        assertEquals("文字😀\uFFFD", program(step).finish().fields["a"])
+        file.writeBytes(ByteArray(INPUT_LIMIT) { 65 } + 0xc3.toByte())
+        val run = program(step, a = "before")
+        val failure = assertThrows(PackageError::class.java) { run.finish() }
+        assertEquals(message(R.string.error_file_encoding), failure.text)
+        assertEquals("before", run.result().fields["a"])
+    }
+
+    @Test fun layoutRejectsDuplicateWidgetKeysBeforeReadingTheReplacement() {
+        // Android's streaming reader is a stub on the JVM. Replay {widgets:[{type,text,text}]}.
+        val file = assets.newFile("ui.json")
+        mockConstruction(JsonReader::class.java) { reader, call ->
+            doReturn(true, true, true, true, true, false).`when`(reader).hasNext()
+            doReturn("widgets", "type", "text", "text").`when`(reader).nextName()
+            doReturn(JsonToken.STRING).`when`(reader).peek()
+            doReturn("text", "original", "replacement").`when`(reader).nextString()
+            doAnswer { (call.arguments().single() as Reader).close() }.`when`(reader).close()
+        }.use { readers ->
+            val failure = assertThrows(PackageError::class.java) { NativeLayout.load(file, emptySet()) }
+            assertEquals(message(R.string.error_layout_widget_array), failure.text)
+            verify(readers.constructed().single(), times(2)).nextString()
+        }
     }
 
     @Test fun loaderRejectsMalformedOperandsNumbersAndOutOfBoundsBranches() {

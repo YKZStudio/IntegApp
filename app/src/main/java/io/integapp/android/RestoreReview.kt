@@ -16,7 +16,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,22 +29,35 @@ import androidx.compose.ui.unit.dp
 
 private fun Set<String>.toggle(id: String, checked: Boolean) = if (checked) this + id else this - id
 
+// An empty selection must survive recreation too: do not fall back to the default checked IDs.
+private val idSetSaver = Saver<Set<String>, ArrayList<String>>(save = { ArrayList(it) }, restore = { it.toSet() })
+
 @Composable
-internal fun RestoreReview(plan: RestorePlan, cancel: () -> Unit, restore: (RestoreSelection) -> Unit) {
-    var selected by remember(plan) { mutableStateOf(plan.defaults.toSet()) }
-    var grants by remember(plan) { mutableStateOf(emptySet<String>()) }
-    var licenses by remember(plan) { mutableStateOf(emptySet<String>()) }
-    var catalog by remember(plan) { mutableStateOf(false) }
-    var modules by remember(plan) { mutableStateOf(false) }
+internal fun RestoreReview(
+    plan: RestorePlan, cancel: () -> Unit, restore: (RestoreSelection) -> Unit,
+    busy: Boolean, error: UiText?
+) = key(plan.reviewId) {
+    var selected by rememberSaveable(stateSaver = idSetSaver) { mutableStateOf(plan.defaults.toSet()) }
+    var grants by rememberSaveable(stateSaver = idSetSaver) { mutableStateOf(emptySet<String>()) }
+    var licenses by rememberSaveable(stateSaver = idSetSaver) { mutableStateOf(emptySet<String>()) }
+    var catalog by rememberSaveable { mutableStateOf(false) }
+    var modules by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val missingLicense = plan.backup.apps.any {
         it.id in selected && it.id !in plan.targets && it.bundle?.plan?.license != null && it.id !in licenses
     }
     AlertDialog(
-        onDismissRequest = cancel,
-        title = { Text(stringResource(R.string.backup_review)) },
+        onDismissRequest = { if (!busy) cancel() },
+        title = {
+            androidx.compose.foundation.layout.Column {
+                Text(stringResource(R.string.backup_review))
+                if (error != null) Text(error.resolve(), color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        },
         text = {
-            LazyColumn(Modifier.heightIn(max = 470.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LazyColumn(Modifier.heightIn(max = 470.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { Text(stringResource(R.string.backup_warning)) }
                 if (plan.backup.catalog.isNotEmpty()) item {
                     RestoreItem(stringResource(R.string.backup_catalog, plan.backup.catalog.size), catalog) { catalog = it }
@@ -59,6 +74,7 @@ internal fun RestoreReview(plan: RestorePlan, cancel: () -> Unit, restore: (Rest
                     val target = plan.targets[data.id]
                     val bundle = data.bundle
                     val app = target ?: bundle?.plan?.app
+                    if (data.legacyDataOnly) Text(stringResource(R.string.backup_legacy_data))
                     if (app == null) {
                         Text(stringResource(R.string.backup_missing, data.id, data.version))
                     } else {
@@ -99,11 +115,11 @@ internal fun RestoreReview(plan: RestorePlan, cancel: () -> Unit, restore: (Rest
             }
         },
         confirmButton = {
-            TextButton(enabled = !missingLicense && (selected.isNotEmpty() || catalog || modules), onClick = {
+            TextButton(enabled = !busy && !missingLicense && (selected.isNotEmpty() || catalog || modules), onClick = {
                 restore(RestoreSelection(selected, grants, licenses, catalog, modules))
             }) { Text(stringResource(R.string.backup_confirm)) }
         },
-        dismissButton = { TextButton(onClick = cancel) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(enabled = !busy, onClick = cancel) { Text(stringResource(R.string.cancel)) } }
     )
 }
 

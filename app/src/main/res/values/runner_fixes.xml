@@ -1,0 +1,4 @@
+<resources>
+    <string name="runner_input_limit">Edit not applied. Text exceeds the limit of %1$d UTF-16 units.</string>
+    <string name="runner_file_snapshot_missing">The original text is no longer available. Nothing was written. Check the text and save again.</string>
+</resources>

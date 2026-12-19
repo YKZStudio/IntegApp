@@ -33,6 +33,7 @@
         <activity
             android:name=".RunnerActivity"
             android:exported="false"
+            android:taskAffinity="${applicationId}.runner"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".MainActivity"
