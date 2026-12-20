@@ -56,6 +56,16 @@ jobs:
           source="$(cat .release/SOURCE)"
           [[ "$source" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]
 
+          packages=()
+          for app in QuickNote TextTools Counter; do
+            for locale in en zh; do
+              package=".release/apps/$app-$locale.integapp"
+              test -s "$package"
+              unzip -tq "$package"
+              packages+=("$package")
+            done
+          done
+
           for translation in .release/NOTES.md .release/NOTES-ZH.md; do
             if ! grep -q '[^[:space:]]' "$translation"; then
               echo "::error file=$translation::Both English and Simplified Chinese release notes are required."
@@ -76,10 +86,13 @@ jobs:
               awk '$2 ~ /\^\{\}$/ { peeled = $1; next } { tag = $1 } END { print (peeled ? peeled : tag) }')"
             test "$target" = "$source"
             existing="$(mktemp -d)"
-            gh release download "$tag" --pattern IntegApp.apk --dir "$existing"
+            gh release download "$tag" --pattern IntegApp.apk --pattern '*.integapp' --dir "$existing"
             cmp "$file" "$existing/IntegApp.apk"
+            for package in "${packages[@]}"; do
+              cmp "$package" "$existing/${package##*/}"
+            done
             gh release edit "$tag" --notes-file "$notes" "${release_flags[@]}"
           else
             mv "$file" IntegApp.apk
-            gh release create "$tag" IntegApp.apk --target "$source" --title "$title" --notes-file "$notes" "${release_flags[@]}"
+            gh release create "$tag" IntegApp.apk "${packages[@]}" --target "$source" --title "$title" --notes-file "$notes" "${release_flags[@]}"
           fi

@@ -6,13 +6,13 @@ Copy this checklist per candidate APK and device. Use the signed **release** can
 
 - Date / tester / device / ROM / API / navigation / locale: ________
 - Source SHA / APK SHA-256 / certificate / version name and code / CI link: ________
-- Install path (clean / same-key upgrade from 0.3.3.3) / evidence: ________
+- Install path (clean / same-key upgrade from 0.4) / evidence: ________
 
 | ID | Exercise | Expected | Result / issue |
 | --- | --- | --- | --- |
-| R01 | `apksigner verify --print-certs`, `apkanalyzer manifest debuggable`, clean install, launch offline | Official fingerprint, false, 0.4 (23), no prompts, built-ins visible | Pending |
-| R02 | Save data, grants and theme in 0.3.3.3, then `adb install -r IntegApp.apk` | Same-key upgrade keeps apps, data, grants and theme | Pending |
-| R03 | Offline, cancel once, then install all three built-ins; remove and reinstall one | No downloads, permissions, leftovers or duplicate IDs; clean reinstall | Pending |
+| R01 | `apksigner verify --print-certs`, `apkanalyzer manifest debuggable`, clean install, launch offline | Official fingerprint, false, 0.4.1 (24), no prompts, import button and empty list | Pending |
+| R02 | Save data, grants and theme in 0.4, then `adb install -r IntegApp.apk` | Same-key upgrade keeps apps, data, grants and theme | Pending |
+| R03 | Offline, cancel once, then import all three downloaded packages; remove and reinstall one | No downloads, permissions, leftovers or duplicate IDs; clean reinstall | Pending |
 | R04 | Save `雪😀` in Quick note, edit and reload; rotate, restart, open shortcut | Saved text returns on reload and restart; rotation retains draft, keyboard fits | Pending |
 | R05 | Trim `  A😀  ` in Text tools; increment blank Counter, decrement, enter abc, increment and reopen | Source preserved, A😀 has length 2; count 1→0, error does not commit | Pending |
 | R06 | Import test catalog, export ZIP, edit note; cancel restore then restore only the note | Cancel keeps edits, confirm restores old text; other data, grants and catalog unchanged | Pending |
@@ -32,3 +32,5 @@ Copy this checklist per candidate APK and device. Use the signed **release** can
 | R20 | With 20 modules select a new module, catalog and app for restore; deselect modules and retry. Also export modules alone | Overflow before any writes; selection adjustable; modules-only export reports count | Pending |
 
 Record pass, fail, blocked or N/A with reason. Attach steps, expected/actual result and redacted logs or screenshots for failures. Review all required cases before publishing. Fix and retest upgrade, data, permission, crash or signing failures. Never report untested cases as passed.
+| R18 | Alternate +1, −1 and reset rapidly, repeat with console open | Progress and result appear at the bottom, button positions remain stable | Pending |
+| R19 | Open the project and support dialog in About, copy each address | Correct repository and exact address for each label | Pending |

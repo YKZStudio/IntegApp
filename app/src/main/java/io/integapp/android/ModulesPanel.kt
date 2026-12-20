@@ -1,12 +1,21 @@
 package io.integapp.android
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -22,7 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -79,6 +90,7 @@ internal fun AboutPanel() {
     val colors = MaterialTheme.colorScheme
     val uri = LocalUriHandler.current
     val context = LocalContext.current
+    var showSupport by rememberSaveable { mutableStateOf(false) }
     SettingsPanel(stringResource(R.string.about_title)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LauncherMark(40)
@@ -93,13 +105,50 @@ internal fun AboutPanel() {
         }
         Hairline()
         Text("Copyright © 2026 YKZStudio", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        TextButton(onClick = {
+        FilledTonalButton(onClick = {
             runCatching { uri.openUri(IntegAppRepository) }.onFailure {
                 Toast.makeText(context, R.string.repository_open_failed, Toast.LENGTH_SHORT).show()
             }
-        }, modifier = Modifier.padding(start = 0.dp)) {
-            Text("GitHub · YKZStudio/IntegApp")
+        }, modifier = Modifier.fillMaxWidth()) {
+            Icon(painterResource(R.drawable.ic_github), contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.github_project), Modifier.padding(start = 8.dp))
+        }
+        FilledTonalButton(onClick = { showSupport = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.support_development), Modifier.padding(start = 8.dp))
         }
         Text(stringResource(R.string.about_font), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
+    if (showSupport) AlertDialog(
+        onDismissRequest = { showSupport = false },
+        title = { Text(stringResource(R.string.support_development)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                WalletAddress("TRON", "TGyEaQL1rLVWzzscUTaEPznyguy1ZEGRku")
+                Hairline()
+                WalletAddress("GasFree", "TVnJdBWDd7L3J13ukYJai3A4Ercf2qqmp2")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { showSupport = false }) { Text(stringResource(R.string.close)) }
+        }
+    )
+}
+
+@Composable
+private fun WalletAddress(network: String, address: String) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth()) {
+        Text(network, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(address, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = {
+            context.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(network, address))
+            if (Build.VERSION.SDK_INT < 33) {
+                Toast.makeText(context, R.string.runner_copied, Toast.LENGTH_SHORT).show()
+            }
+        }, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(R.string.copy_address, network))
+        }
     }
 }

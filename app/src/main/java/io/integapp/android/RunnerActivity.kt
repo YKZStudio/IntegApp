@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -51,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -163,19 +167,19 @@ class RunnerActivity : LocalizedActivity() {
                                 animationSpec = tween(120.scaled(tools.animatorScale)),
                                 label = "Integrated app"
                             )
+                            // Reserve the same space while idle, running and showing a result.
+                            // Neither progress nor feedback should move the next tap target.
+                            val lineHeight = MaterialTheme.typography.bodySmall.lineHeight
+                            val feedbackHeight = minOf(maxHeight * 0.3f, with(LocalDensity.current) { lineHeight.toDp() * 2 + 16.dp })
                             // Keep tall editors scrollable inside the viewport, even with a very large lines value.
-                            val inputHeight = maxHeight.coerceAtLeast(56.dp)
+                            val inputHeight = (maxHeight - feedbackHeight).coerceAtLeast(56.dp)
                             val visibleInputLines = (inputHeight / 28.dp).toInt().coerceAtLeast(1)
                             LazyColumn(
-                                Modifier.fillMaxSize().layoutOutline(guides = true),
+                                Modifier.fillMaxSize().padding(bottom = feedbackHeight).layoutOutline(guides = true),
                                 verticalArrangement = Arrangement.spacedBy(13.dp)
                             ) {
                                 patch?.title?.let { title ->
                                     item("title") { Text(title, style = MaterialTheme.typography.headlineMedium) }
-                                }
-                                if (busy) item("progress") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                                if (activeWidget !in widgets.indices || activeWidget + 1 in hidden) status?.text?.let { text ->
-                                    item("status") { OperationStatus(text) }
                                 }
                                 items(
                                     count = visibleIndices?.size ?: widgets.size,
@@ -220,7 +224,6 @@ class RunnerActivity : LocalizedActivity() {
                                             }
                                         }
                                         if (index == activeWidget) {
-                                            status?.text?.let { OperationStatus(it) }
                                             if (widget is NativeWidget.Button && widget.action == NativeAction.Camera) {
                                                 preview?.let {
                                                     Image(it.asImageBitmap(), contentDescription = stringResource(R.string.camera_preview), modifier = Modifier.fillMaxWidth())
@@ -228,6 +231,16 @@ class RunnerActivity : LocalizedActivity() {
                                             }
                                         }
                                     }
+                                }
+                            }
+                            Box(
+                                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(feedbackHeight),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (busy) {
+                                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                                } else {
+                                    status?.text?.let { OperationStatus(it) }
                                 }
                             }
                         }
@@ -628,7 +641,7 @@ private fun OperationStatus(message: String) {
     ) {
         Text(
             message,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall
         )

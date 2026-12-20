@@ -1,29 +1,28 @@
-"""Validate the actual bundled projects with the same packer used by authors."""
+"""Validate the standalone release projects with the same packer used by authors."""
 import json
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
 import pack
 
 
-MAIN = Path(__file__).resolve().parents[1] / "app" / "src" / "main"
-PROJECTS = MAIN / "assets" / "starters"
-LANGUAGES = {"en": "values", "zh": "values-zh"}
+ROOT = Path(__file__).resolve().parents[1]
+PROJECTS = ROOT / "examples" / "starters"
+LANGUAGES = {"en", "zh"}
 APPS = {"note", "text", "counter"}
 
 
 class StarterPackageTest(unittest.TestCase):
-    def test_every_project_packs_offline_and_matches_its_listing(self):
+    def test_starters_are_separate_from_apk(self):
+        self.assertFalse((ROOT / "app/src/main/assets/starters").exists())
+
+    def test_every_project_packs_offline(self):
         self.assertEqual(set(LANGUAGES), {path.name for path in PROJECTS.iterdir()})
         with tempfile.TemporaryDirectory() as tmp:
-            for language, values in LANGUAGES.items():
+            for language in LANGUAGES:
                 folder = PROJECTS / language
-                strings = ET.parse(MAIN / "res" / values / "starter_strings.xml")
-                labels = {s.get("name"): s.text for s in strings.findall("string")}
-                self.assertEqual(language, labels["starter_asset_language"])
                 self.assertEqual(APPS, {path.name for path in folder.iterdir()})
                 for name in APPS:
                     with self.subTest(language=language, app=name):
@@ -34,8 +33,8 @@ class StarterPackageTest(unittest.TestCase):
                             manifest = json.loads(archive.read("manifest.json"))
                             layout = json.loads(archive.read(manifest["entry"]))
                             self.assertEqual(f"io.integapp.starter.{name}", manifest["id"])
-                            self.assertEqual(labels[f"starter_{name}_title"], manifest["name"])
-                            self.assertEqual(labels[f"starter_{name}_description"], manifest["description"])
+                            self.assertEqual("1.0.0", manifest["version"])
+                            self.assertEqual(set(archive.namelist()), {f.name for f in (folder / name).iterdir()})
                             self.assertEqual([], manifest["permissions"])
                             self.assertFalse(manifest.get("downloads"))
                             self.assertEqual(manifest["name"], layout["widgets"][0]["text"])
