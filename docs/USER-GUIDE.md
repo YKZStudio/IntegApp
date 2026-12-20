@@ -5,7 +5,7 @@
 ## Install and open integrated apps
 
 1. Open the [releases page](https://github.com/YKZStudio/IntegApp/releases) and download `IntegApp.apk` from the current test build's **Assets**. Install it on Android 8.0 or later.
-2. Select **Apps → Built-in apps** (already visible on first launch) to install Quick note, Text tools or Counter. These work offline without permissions. Tap **Save** in Quick note. Counter saves each button press; Text tools processes the current input only. Built-ins keep the installation language and can be reinstalled after removal. Alternatively, choose **Import app package** to select a local `.integapp` file.
+2. Optionally download `QuickNote-en.integapp`, `TextTools-en.integapp` or `Counter-en.integapp` from the same release. Select **Apps → Import app package** and choose the file. Pick one language per app (`-en` English or `-zh` Chinese). Apps installed before upgrading do not need reinstallation. All three work offline without permissions. Tap **Save** in Quick note. Counter saves each button press.
 3. Review the package version, permissions, license, download size, and any installation options. Accept the license when the package includes one, then confirm. IntegApp verifies the size and SHA-256 of every selected download before completing the installation. If installation fails, temporary files are cleaned up.
 4. Search the list of integrated apps by name or package ID. Tap a card to open the app and use Android Back to leave it. Tap the gear to manage permissions or add a home-screen shortcut. Uninstallation removes the app's local data and disables its shortcuts.
 

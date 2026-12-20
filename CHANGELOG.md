@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 0.4.1
+
+- Keep action buttons in place by showing progress and results at the bottom of the runner.
+- Offer Quick note, Text tools and Counter as separate English and Chinese `.integapp` downloads. Installed apps and data remain available.
+- Add GitHub project and Support development buttons with icons in About. Copy the TRON and GasFree addresses separately.
+
 ## 0.4
 
 - Install Quick note, Text tools and Counter offline from Apps without granting permissions.

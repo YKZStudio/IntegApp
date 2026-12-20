@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -181,11 +180,8 @@ internal fun LibraryScreen(
                 LibraryPage.Developer -> savedPages.SaveableStateProvider("logs") { DeveloperScreen(model, screen) }
                 LibraryPage.Settings -> savedPages.SaveableStateProvider("settings") { settings(screen) { tab = "logs"; selected = null } }
                 LibraryPage.Apps -> savedPages.SaveableStateProvider("library") {
-                    val assets = context.assets
-                    val language = stringResource(R.string.starter_asset_language)
                     LibraryHome(
                         model.apps, model.busy, onImport, customization,
-                        onInstallStarter = { starter -> model.install { starter.archive(language, assets::open) } },
                         onDetails = { selected = it.instance },
                         onOpen = onOpen,
                         modifier = screen
@@ -343,13 +339,10 @@ private fun LibraryHome(
     busy: Boolean,
     onImport: () -> Unit,
     customization: HostModulePatch,
-    onInstallStarter: (StarterApp) -> Unit,
     onDetails: (MiniApp) -> Unit,
     onOpen: (MiniApp) -> Unit,
     modifier: Modifier
 ) {
-    // Reveal the installed list after a successful install, but keep the shelf open on cancel.
-    var expanded by rememberSaveable(apps.size) { mutableStateOf(false) }
     var query by rememberSaveable(apps.size) { mutableStateOf("") }
     val visibleApps = remember(apps, query) {
         val term = query.trim()
@@ -368,26 +361,11 @@ private fun LibraryHome(
                     subtitle = if (apps.isEmpty()) stringResource(R.string.home_empty)
                         else stringResource(R.string.home_installed_count, apps.size)
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Button(onClick = onImport, enabled = !busy, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(19.dp))
-                        Text(stringResource(R.string.home_import), Modifier.padding(start = 8.dp))
-                    }
-                    if (apps.isNotEmpty()) {
-                        FilledTonalButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(if (expanded) R.string.starter_hide else R.string.starter_title))
-                        }
-                    }
+                Button(onClick = onImport, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Text(stringResource(R.string.home_import), Modifier.padding(start = 8.dp))
                 }
             }
-        }
-
-        if (apps.isEmpty() || expanded) {
-            item(key = "starters") { StarterShelf(apps, busy, onInstallStarter) }
         }
 
         if (apps.isNotEmpty()) {
@@ -420,37 +398,6 @@ private fun LibraryHome(
             item(key = "label") { SectionLabel(stringResource(R.string.apps)) }
             items(visibleApps, key = { it.instance }) { app ->
                 AppRow(app, busy, onOpen = { onOpen(app) }, onDetails = { onDetails(app) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun StarterShelf(apps: List<MiniApp>, busy: Boolean, onInstall: (StarterApp) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    SurfaceCard(tonal = true) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.starter_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.starter_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
-        StarterApp.entries.forEach { starter ->
-            Hairline()
-            val name = stringResource(starter.title)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(starter.description), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-                // An external package can occupy this ID. Do not launch it from a built-in listing.
-                if (starter.isInstalled(apps)) {
-                    MetaChip(stringResource(R.string.catalog_installed))
-                } else {
-                    val label = stringResource(R.string.starter_install_named, name)
-                    FilledTonalButton(
-                        onClick = { onInstall(starter) }, enabled = !busy,
-                        modifier = Modifier.semantics { contentDescription = label }
-                    ) { Text(stringResource(R.string.install_action)) }
-                }
             }
         }
     }

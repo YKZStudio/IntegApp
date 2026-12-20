@@ -11,7 +11,7 @@ python3 -m unittest discover -s tools -v
 ./gradlew --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
 ```
 
-Python 3.10+ runs packager, built-in app and debugger client tests. CI runs these checks on source pushes, pull requests and manual dispatch, checks the package ID and non-debuggable manifest, and archives test and lint reports. The default output `app/build/outputs/apk/release/app-release-unsigned.apk` must be signed before installation. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
+Python 3.10+ runs packager, example app and debugger client tests. CI runs these checks on source pushes, pull requests and manual dispatch, checks the package ID and non-debuggable manifest, and archives test and lint reports. The default output `app/build/outputs/apk/release/app-release-unsigned.apk` must be signed before installation. The minimum supported version is Android 8.0. See the [package format](PACKAGE-FORMAT.md) for layout and script authoring, and the [user guide](USER-GUIDE.md#software-library) for the catalog schema.
 
 Regular CI includes backup fault injection, rollback recovery, input limits and import validation. These tests use temporary directories and mocked Android file and preference APIs, not device data. Run `./gradlew :app:testReleaseUnitTest --tests '*Backup*'` to check backups alone. Device checks are still required for document pickers, Activity recreation and physical storage.
 
@@ -35,9 +35,20 @@ The build checks the private key entry and certificate fingerprint. Only release
 
 ## Publish a release
 
-Set the displayed `releaseVersion` directly in `app/build.gradle.kts` and increment `versionCode` (0.4: 23). The `0.` prefix still marks a prerelease, independent of the Android build type. Check the signed release on [physical devices](DEVICE-REGRESSION.md) before publishing. The publication workflow verifies the application ID, displayed version, debuggable flag and signing certificate.
+Set the displayed `releaseVersion` directly in `app/build.gradle.kts` and increment `versionCode` (0.4.1: 24). The `0.` prefix still marks a prerelease, independent of the Android build type. Check the signed release on [physical devices](DEVICE-REGRESSION.md) before publishing. The publication workflow verifies the application ID, displayed version, debuggable flag and signing certificate.
 
-Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.4-release.apk` on `distribution/v0.4`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk`, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
+Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.4.1-release.apk` on `distribution/v0.4.1`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk` and six app packages, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
+
+On the distribution branch, package both languages for each app.
+
+```bash
+mkdir -p .release/apps
+for lang in en zh; do
+  for pair in note:QuickNote text:TextTools counter:Counter; do
+    python3 tools/pack.py "examples/starters/$lang/${pair%:*}" ".release/apps/${pair#*:}-$lang.integapp"
+  done
+done
+```
 
 ## Android 12 emulator
 

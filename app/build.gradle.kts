@@ -8,7 +8,7 @@ plugins {
 }
 
 // 0.x is a prerelease version line, independent of the Android build type.
-val releaseVersion = "0.4"
+val releaseVersion = "0.4.1"
 val distributionCertificate = "5f63f3d2a5903f6ff10133b62fd06a764d584208459b2fc4453b88c4433bb670"
 val distributionKeyAlias = "integapp-release"
 val distributionPassword = providers.environmentVariable("INTEGAPP_SIGNING_PASSWORD")
@@ -38,7 +38,7 @@ android {
         applicationId = "io.integapp.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
+        versionCode = 24
         versionName = releaseVersion
     }
 
