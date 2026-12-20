@@ -92,7 +92,7 @@ class RunnerActivity : LocalizedActivity() {
     private fun draftFile(id: String) = AtomicFile(File(cacheDir, "runner-drafts/$id.json"))
     private var pending by mutableStateOf<Pending?>(null)
     private var activeWidget by mutableIntStateOf(-1)
-    private var status by mutableStateOf<String?>(null)
+    private var status by mutableStateOf<RunnerStatus?>(null)
     private var busy by mutableStateOf(true)
     private var layoutJob: Job? = null
     private val debugger = ScriptDebugger()
@@ -174,7 +174,7 @@ class RunnerActivity : LocalizedActivity() {
                                     item("title") { Text(title, style = MaterialTheme.typography.headlineMedium) }
                                 }
                                 if (busy) item("progress") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                                if (activeWidget !in widgets.indices || activeWidget + 1 in hidden) status?.let { text ->
+                                if (activeWidget !in widgets.indices || activeWidget + 1 in hidden) status?.text?.let { text ->
                                     item("status") { OperationStatus(text) }
                                 }
                                 items(
@@ -220,7 +220,7 @@ class RunnerActivity : LocalizedActivity() {
                                             }
                                         }
                                         if (index == activeWidget) {
-                                            status?.let { OperationStatus(it) }
+                                            status?.text?.let { OperationStatus(it) }
                                             if (widget is NativeWidget.Button && widget.action == NativeAction.Camera) {
                                                 preview?.let {
                                                     Image(it.asImageBitmap(), contentDescription = stringResource(R.string.camera_preview), modifier = Modifier.fillMaxWidth())
@@ -330,7 +330,7 @@ class RunnerActivity : LocalizedActivity() {
     private fun loadLayout(restored: Bundle?) {
         val current = app
         if (current == null || !current.isNative) {
-            status = if (current == null) getString(R.string.runner_uninstalled) else getString(R.string.runner_legacy)
+            status = RunnerStatus(getString(if (current == null) R.string.runner_uninstalled else R.string.runner_legacy))
             host.record("Runtime", "Native layout unavailable", current)
             busy = false
             return
@@ -364,7 +364,7 @@ class RunnerActivity : LocalizedActivity() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                status = (error as? PackageError)?.text?.resolve(this@RunnerActivity) ?: getString(R.string.runner_layout_failed)
+                status = RunnerStatus((error as? PackageError)?.text?.resolve(this@RunnerActivity) ?: getString(R.string.runner_layout_failed))
                 host.record("Runtime", "Could not launch native interface", current)
             } finally {
                 busy = false
@@ -382,6 +382,7 @@ class RunnerActivity : LocalizedActivity() {
             overLimitField = null
             drafts[id] = edit.value.text
         }
+        status = status?.afterEdit(id, previous, edit)
     }
 
     private fun setValue(id: String, value: String) {
@@ -395,7 +396,8 @@ class RunnerActivity : LocalizedActivity() {
         val action = button.action
         val target = button.target
         val snapshot = fields[target]?.text
-        complete(action) { current ->
+        val save = if (action == NativeAction.Save && target != null && snapshot != null) SavedInput(target, snapshot) else null
+        complete(action, save) { current ->
             action.permission?.let { requireAllowed(current, it) }
             val content = if (action.needsField) checkNotNull(snapshot) else ""
             when (action) {
@@ -501,7 +503,7 @@ class RunnerActivity : LocalizedActivity() {
         }
     }
 
-    private fun complete(action: NativeAction, operation: suspend (MiniApp) -> String?) {
+    private fun complete(action: NativeAction, save: SavedInput? = null, operation: suspend (MiniApp) -> String?) {
         val current = app ?: return
         lifecycleScope.launch {
             layoutJob?.join()
@@ -511,15 +513,15 @@ class RunnerActivity : LocalizedActivity() {
                 if (layout == null) throw PackageError(message(R.string.runner_layout_pending))
                 if (!store.isCurrent(current)) throw PackageError(message(R.string.runner_uninstalled))
                 val message = operation(current)
-                status = message
+                status = message?.let { RunnerStatus.success(it, save, fields) }
                 host.record(action.category, "${action.wire} · ${if (message == null) "Requested" else "Succeeded"}", current)
             } catch (_: ScriptDebugStopped) {
-                status = getString(R.string.debugger_stopped)
+                status = RunnerStatus(getString(R.string.debugger_stopped))
                 host.record("Debug", "Script run stopped", current)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                status = (error as? PackageError)?.text?.resolve(this@RunnerActivity) ?: getString(R.string.runner_action_failed)
+                status = RunnerStatus((error as? PackageError)?.text?.resolve(this@RunnerActivity) ?: getString(R.string.runner_action_failed))
                 host.record(action.category, "${action.wire} · Failed (${error.javaClass.simpleName})", current)
             } finally {
                 busy = false
@@ -566,7 +568,7 @@ class RunnerActivity : LocalizedActivity() {
     }
 
     private fun cancel(action: NativeAction, message: String) {
-        status = message
+        status = RunnerStatus(message)
         host.record(action.category, "${action.wire} · Canceled", app)
     }
 

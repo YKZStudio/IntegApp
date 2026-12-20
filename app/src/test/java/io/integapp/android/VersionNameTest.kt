@@ -16,7 +16,8 @@ class VersionNameTest {
 
     @Test fun packagedVersionAndBuildTypeAreIndependent() {
         assertEquals("0.4", BuildVersion.name)
-        assertEquals(22, BuildConfig.VERSION_CODE)
+        assertEquals(23, BuildConfig.VERSION_CODE)
+        assertEquals("0.4 (23)", BuildVersion.display)
         assertTrue(BuildVersion.isTest)
         assertEquals(BuildConfig.BUILD_TYPE == "debug", BuildConfig.DEBUG)
     }

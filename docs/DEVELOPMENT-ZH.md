@@ -33,7 +33,7 @@ release 开启 R8 优化、混淆与资源裁剪。CI 检查映射文件中实�
 
 ## 发布发行版
 
-在 `app/build.gradle.kts` 中直接设置显示版本 `releaseVersion`，每次发布递增 `versionCode`（0.4 为 22）。`0.` 前缀仍表示预发行，与 Android 构建类型无关。发布前使用已签名的候选包完成[真机回归清单](DEVICE-REGRESSION-ZH.md)。发布流程会检查包名、版本名、不可调试标志和签名证书。
+在 `app/build.gradle.kts` 中直接设置显示版本 `releaseVersion`，每次发布递增 `versionCode`（0.4 为 23）。`0.` 前缀仍表示预发行，与 Android 构建类型无关。发布前使用已签名的候选包完成[真机回归清单](DEVICE-REGRESSION-ZH.md)。发布流程会检查包名、版本名、不可调试标志和签名证书。
 
 分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.4-release.apk` 放在 `distribution/v0.4` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk`，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
 

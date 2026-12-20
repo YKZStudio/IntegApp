@@ -35,7 +35,7 @@ The build checks the private key entry and certificate fingerprint. Only release
 
 ## Publish a release
 
-Set the displayed `releaseVersion` directly in `app/build.gradle.kts` and increment `versionCode` (0.4: 22). The `0.` prefix still marks a prerelease, independent of the Android build type. Check the signed release on [physical devices](DEVICE-REGRESSION.md) before publishing. The publication workflow verifies the application ID, displayed version, debuggable flag and signing certificate.
+Set the displayed `releaseVersion` directly in `app/build.gradle.kts` and increment `versionCode` (0.4: 23). The `0.` prefix still marks a prerelease, independent of the Android build type. Check the signed release on [physical devices](DEVICE-REGRESSION.md) before publishing. The publication workflow verifies the application ID, displayed version, debuggable flag and signing certificate.
 
 Use the APK's displayed version in the branch and filename. For example, put the signed `IntegApp-0.4-release.apk` on `distribution/v0.4`, with its checksum in `.release/SHA256SUMS` and the source commit SHA in `.release/SOURCE`. Write English notes in `.release/NOTES.md` and Simplified Chinese notes in `.release/NOTES-ZH.md`. The workflow combines both notes, uploads `IntegApp.apk`, and marks `v0.` versions as prereleases. A subsequent notes edit verifies the tag and compares the existing APK before updating the description.
 

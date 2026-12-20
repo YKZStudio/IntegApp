@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
  */
 internal object BuildVersion {
     val name: String get() = BuildConfig.VERSION_NAME
+    val display: String get() = "$name (${BuildConfig.VERSION_CODE})"
 
     /** True when the running build uses the `0.` test version line. */
     val isTest: Boolean get() = isTestVersionName(name)

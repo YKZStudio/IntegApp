@@ -38,7 +38,7 @@ android {
         applicationId = "io.integapp.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
+        versionCode = 23
         versionName = releaseVersion
     }
 

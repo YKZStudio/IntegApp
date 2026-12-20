@@ -169,12 +169,13 @@ internal fun SettingsScreen(
         AboutPanel()
         Surface(
             onClick = {
-                if (unlock.tap(SystemClock.elapsedRealtime())) {
+                if (developerMode) {
+                    onOpenDeveloper()
+                } else if (unlock.tap(SystemClock.elapsedRealtime())) {
                     host.setDeveloperMode(true)
                     showDeveloperNotice = true
                 }
             },
-            enabled = !developerMode,
             modifier = Modifier.fillMaxWidth(),
             color = colors.surfaceContainerLow,
             shape = RoundedCornerShape(22.dp),
@@ -188,10 +189,13 @@ internal fun SettingsScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Kicker(stringResource(R.string.settings_version))
                     Text(
-                        BuildVersion.name,
+                        BuildVersion.display,
                         style = MaterialTheme.typography.bodyMedium,
                         fontFamily = FontFamily.Monospace
                     )
+                    if (developerMode) {
+                        Text(stringResource(R.string.developer_open), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 if (BuildVersion.isTest) {
                     MetaChip(
