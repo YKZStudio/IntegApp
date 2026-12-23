@@ -13,50 +13,45 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.AtomicFile
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +62,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -89,8 +86,12 @@ class RunnerActivity : LocalizedActivity() {
     private val store by lazy { IntegStore.get(this) }
     private val app by lazy { intent.getStringExtra(EXTRA_INSTANCE)?.let(store::find) }
     private var layout by mutableStateOf<NativeLayout?>(null)
+    private lateinit var launchLanguage: AppLanguage
+    private var pageTrail by mutableStateOf(emptyList<String>())
     private val fields = mutableStateMapOf<String, TextFieldValue>()
     private var overLimitField by mutableStateOf<String?>(null)
+    // Each rejection restarts the viewport notice, independently of persistent inline errors.
+    private var limitNotice by mutableStateOf<Any?>(null)
     private val drafts = mutableMapOf<String, String>()
     private var draftId: String? = null
     private fun draftFile(id: String) = AtomicFile(File(cacheDir, "runner-drafts/$id.json"))
@@ -99,7 +100,8 @@ class RunnerActivity : LocalizedActivity() {
     private var status by mutableStateOf<RunnerStatus?>(null)
     private var busy by mutableStateOf(true)
     private var layoutJob: Job? = null
-    private val debugger = ScriptDebugger()
+    // A newly opened app must never wait for input from a console the user hasn't opened.
+    private val debugger = ScriptDebugger(pauseInitially = false)
     private var lan by mutableStateOf<LanDebugState>(LanDebugState.Off)
     private var lanJob: Job? = null
     private var preview by mutableStateOf<Bitmap?>(null)
@@ -125,136 +127,130 @@ class RunnerActivity : LocalizedActivity() {
         }
     }
 
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        activeWidget = savedInstanceState?.getInt("widget", -1) ?: -1
-        val restoredAction = NativeAction.entries.find { it.name == savedInstanceState?.getString("pending") }
+        launchLanguage = host.language
+        val restored = savedInstanceState?.takeIf { (it.getString("revision") ?: app?.instance) == app?.revision }
+        activeWidget = restored?.getInt("widget", -1) ?: -1
+        pageTrail = restored?.getStringArrayList("pageTrail").orEmpty()
+        val restoredAction = NativeAction.entries.find { it.name == restored?.getString("pending") }
         if (restoredAction != null) {
-            pending = Pending(restoredAction, savedInstanceState?.getString("target"), savedInstanceState?.getString("writeText"))
+            pending = Pending(restoredAction, restored?.getString("target"), restored?.getString("writeText"))
         }
-        draftId = savedInstanceState?.getString("draftId")?.takeIf { id ->
+        val previousDraft = savedInstanceState?.getString("draftId")?.takeIf { id ->
             runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
         }
-        loadLayout(savedInstanceState?.getBundle("fields"))
+        if (restored != null) draftId = previousDraft else previousDraft?.let { draftFile(it).delete() }
+        loadLayout(restored?.getBundle("fields"))
         setContent {
             IntegTheme(host, allowDiagnostics = app?.debuggable == true) {
                 val tools by host.developerTools.collectAsState()
                 val debugState by debugger.state.collectAsState()
+                val badge by host.debugButton.collectAsState()
                 val modules by Modules.get(this).entries.collectAsState()
                 val patch = app?.let { modules.appModulePatch(it) }
                 LaunchedEffect(tools.scriptDebugger) {
                     if (!tools.scriptDebugger) {
                         stopLan()
-                        debugger.stop()
+                        debugger.stop(resetSession = true)
                     } else {
                         host.record("Debug", "Console mounted · debuggable=${app?.debuggable == true}", app)
                     }
                 }
-                var consoleExpanded by rememberSaveable { mutableStateOf(true) }
-                ContentPage { modifier ->
-                    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            val content = layout
-                            val hidden = patch?.hidden.orEmpty()
-                            val widgets = content?.widgets.orEmpty()
-                            val visibleIndices = remember(content, hidden) {
-                                if (hidden.isEmpty()) null else widgets.indices.filterNot { it + 1 in hidden }
-                            }
-                            val alpha by animateFloatAsState(
-                                targetValue = if (content != null) 1f else 0f,
-                                animationSpec = tween(120.scaled(tools.animatorScale)),
-                                label = "Integrated app"
+                val policy = consolePolicy(tools.scriptDebugger)
+                var open by rememberSaveable(tools.scriptDebugger, app?.revision) { mutableStateOf(false) }
+                val expanded = policy.expanded(open)
+                val focus = LocalFocusManager.current
+                fun toggleConsole() {
+                    if (policy != ConsolePolicy.Available) return
+                    focus.clearFocus()
+                    open = !expanded
+                }
+                BackHandler(enabled = expanded || pageTrail.size > 1) {
+                    if (expanded) toggleConsole() else {
+                        limitNotice = null
+                        pageTrail = pageTrail.dropLast(1)
+                    }
+                }
+                Surface(Modifier.fillMaxSize()) {
+                    // Use the whole safe window, including on tablets. safeDrawing already excludes the IME.
+                    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        val content = layout
+                        val alpha by animateFloatAsState(
+                            targetValue = if (content != null) 1f else 0f,
+                            animationSpec = tween(120.scaled(tools.animatorScale)),
+                            label = "Integrated app"
+                        )
+                        // The keyboard and console constrain only overlays, never reserve an idle footer.
+                        val consoleHeight = if (expanded) minOf(
+                            (maxHeight - 48.dp).coerceAtLeast(0.dp),
+                            maxOf(80.dp, maxHeight * 0.6f), maxOf(144.dp, maxHeight * 0.32f)
+                        ) else 0.dp
+                        val inputHeight = maxHeight.coerceAtLeast(56.dp)
+                        var bottomHeight by remember(content) { mutableIntStateOf(0) }
+                        if (content != null) key(checkNotNull(app).revision) {
+                            RunnerWidgets(
+                                layout = content, patch = patch, page = pageTrail.lastOrNull(), navigate = ::navigate,
+                                host = WidgetHost(
+                                    store, checkNotNull(app), fields, busy, pending == null, overLimitField,
+                                    activeWidget, preview, inputHeight, ::editValue, ::changeControl, ::runEvent
+                                ) { index, button ->
+                                    activeWidget = index
+                                    run(button)
+                                },
+                                onBottomHeight = { bottomHeight = it },
+                                modifier = Modifier.fillMaxSize()
+                                    .graphicsLayer { this.alpha = alpha }.layoutOutline(guides = true)
                             )
-                            // Reserve the same space while idle, running and showing a result.
-                            // Neither progress nor feedback should move the next tap target.
-                            val lineHeight = MaterialTheme.typography.bodySmall.lineHeight
-                            val feedbackHeight = minOf(maxHeight * 0.3f, with(LocalDensity.current) { lineHeight.toDp() * 2 + 16.dp })
-                            // Keep tall editors scrollable inside the viewport, even with a very large lines value.
-                            val inputHeight = (maxHeight - feedbackHeight).coerceAtLeast(56.dp)
-                            val visibleInputLines = (inputHeight / 28.dp).toInt().coerceAtLeast(1)
-                            LazyColumn(
-                                Modifier.fillMaxSize().padding(bottom = feedbackHeight).layoutOutline(guides = true),
-                                verticalArrangement = Arrangement.spacedBy(13.dp)
-                            ) {
-                                patch?.title?.let { title ->
-                                    item("title") { Text(title, style = MaterialTheme.typography.headlineMedium) }
-                                }
-                                items(
-                                    count = visibleIndices?.size ?: widgets.size,
-                                    key = { visibleIndices?.get(it) ?: it },
-                                    contentType = { widgets[visibleIndices?.get(it) ?: it].javaClass }
-                                ) { position ->
-                                    val index = visibleIndices?.get(position) ?: position
-                                    val widget = widgets[index].withModuleLabel(patch?.labels?.get(index + 1))
-                                    Column(Modifier.graphicsLayer { this.alpha = alpha }) {
-                                        Box(Modifier.layoutOutline()) {
-                                            when (widget) {
-                                                is NativeWidget.Text -> Text(widget.value, style = if (widget.heading) {
-                                                    MaterialTheme.typography.headlineMedium
-                                                } else MaterialTheme.typography.bodyLarge)
-                                                is NativeWidget.Picture -> app?.let { AppPicture(store, it, widget) }
-                                                is NativeWidget.Input -> OutlinedTextField(
-                                                    value = fields.getValue(widget.id),
-                                                    onValueChange = { editValue(widget.id, it) },
-                                                    readOnly = busy,
-                                                    isError = overLimitField == widget.id,
-                                                    supportingText = if (overLimitField == widget.id) {
-                                                        {
-                                                            Text(
-                                                                stringResource(R.string.runner_input_limit, INPUT_LIMIT),
-                                                                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                                                            )
-                                                        }
-                                                    } else null,
-                                                    label = { Text(widget.label) },
-                                                    singleLine = widget.lines == 1,
-                                                    minLines = minOf(widget.lines, visibleInputLines),
-                                                    modifier = Modifier.fillMaxWidth().heightIn(max = inputHeight)
-                                                )
-                                                is NativeWidget.Button -> Button(
-                                                    onClick = {
-                                                        activeWidget = index
-                                                        run(widget)
-                                                    },
-                                                    shapes = ButtonDefaults.shapes(),
-                                                    enabled = !busy && pending == null
-                                                ) { Text(widget.label) }
-                                            }
-                                        }
-                                        if (index == activeWidget) {
-                                            if (widget is NativeWidget.Button && widget.action == NativeAction.Camera) {
-                                                preview?.let {
-                                                    Image(it.asImageBitmap(), contentDescription = stringResource(R.string.camera_preview), modifier = Modifier.fillMaxWidth())
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Box(
-                                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(feedbackHeight),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (busy) {
-                                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                                } else {
-                                    status?.text?.let { OperationStatus(it) }
-                                }
+                        }
+                        val pause = debugState.pause
+                        val feedback = status
+                        val accessibility = LocalAccessibilityManager.current
+                        LaunchedEffect(feedback, content, busy) {
+                            if (content != null && !busy && feedback != null) {
+                                val timeout = if (feedback.text.length > 80) 12000L else 5000L
+                                delay(accessibility?.calculateRecommendedTimeoutMillis(timeout, containsText = true) ?: timeout)
+                                if (status === feedback) status = null
                             }
                         }
-                        if (ConsolePolicy.mounted(tools.scriptDebugger)) ScriptDebuggerPanel(
-                            allowed = ConsolePolicy.active(tools.scriptDebugger, app?.debuggable == true),
-                            state = debugState,
-                            lan = lan,
-                            expanded = consoleExpanded,
-                            onExpandedChange = { consoleExpanded = it },
+                        val rejection = limitNotice
+                        LaunchedEffect(rejection) {
+                            if (rejection != null) {
+                                delay(accessibility?.calculateRecommendedTimeoutMillis(5000L, containsText = true) ?: 5000L)
+                                if (limitNotice === rejection) limitNotice = null
+                            }
+                        }
+                        // Console and fixed bars occupy the same bottom edge, so do not add their heights.
+                        val bars = with(LocalDensity.current) { bottomHeight.toDp() }
+                        val inset = overlayInset(maxHeight, consoleHeight, bars)
+                        val noticeLimit = (maxHeight - inset) * 0.36f
+                        if (policy == ConsolePolicy.Available) ScriptDebuggerPanel(
+                            state = debugState, lan = lan, expanded = expanded,
                             execute = { console(it, remote = false) },
-                            // Weighted on purpose: the pane keeps its share of the column
-                            // even when the integrated app layout is taller than the screen.
-                            modifier = if (consoleExpanded) Modifier.weight(ConsoleWeight) else Modifier
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(consoleHeight)
                         )
+                        RunnerOverlay(
+                            style = badge, policy = policy, expanded = expanded,
+                            status = if (policy == ConsolePolicy.Available) consoleStatus(debugState)
+                                else stringResource(R.string.console_denied),
+                            onToggle = ::toggleConsole,
+                            onMove = { host.setDebugButton(host.debugButton.value.copy(position = it)) },
+                            modifier = Modifier.fillMaxSize().padding(bottom = inset)
+                        ) {
+                            val notice = when {
+                                rejection != null && !busy -> stringResource(R.string.runner_input_limit, INPUT_LIMIT)
+                                !expanded && pause != null -> stringResource(R.string.console_paused, pause.script)
+                                busy -> null
+                                else -> feedback?.text
+                            }
+                            if (notice != null) {
+                                key(notice) {
+                                    Box(Modifier.heightIn(max = noticeLimit)
+                                        .padding(horizontal = 12.dp, vertical = 4.dp)) { OperationStatus(notice) }
+                                }
+                            } else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
                     }
                 }
             }
@@ -265,7 +261,13 @@ class RunnerActivity : LocalizedActivity() {
         super.onResume()
         // A task in Recents can outlive uninstall or replacement by a new instance.
         val current = app
-        if (current == null || !store.isCurrent(current)) {
+        if (current != null && host.language != launchLanguage) {
+            recreate()
+        } else if (current == null || !store.isCurrent(current)) {
+            if (current != null && store.find(current.instance) != null) {
+                recreate()
+                return
+            }
             Toast.makeText(this, R.string.runner_uninstalled, Toast.LENGTH_SHORT).show()
             if (isTaskRoot) finishAndRemoveTask() else finish()
         }
@@ -276,8 +278,13 @@ class RunnerActivity : LocalizedActivity() {
         super.onStop()
     }
 
+    // Only native apps whose layout loaded successfully can receive commands. Read the
+    // live switch again at execution time, including for an already connected LAN client.
+    private fun consolePolicy(enabled: Boolean = host.developerTools.value.scriptDebugger) =
+        ConsolePolicy.resolve(enabled, app?.debuggable == true, layout != null)
+
     private fun startLan() {
-        if (!ConsolePolicy.active(host.developerTools.value.scriptDebugger, app?.debuggable == true) || lanJob != null) return
+        if (!consolePolicy().canManageLan(remote = false) || lanJob != null) return
         lan = LanDebugState.Starting
         lanJob = lifecycleScope.launch {
             try {
@@ -306,6 +313,8 @@ class RunnerActivity : LocalizedActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString("revision", app?.revision)
+        outState.putStringArrayList("pageTrail", ArrayList(pageTrail))
         outState.putInt("widget", activeWidget)
         if (drafts.isNotEmpty()) {
             val id = draftId ?: UUID.randomUUID().toString()
@@ -348,10 +357,11 @@ class RunnerActivity : LocalizedActivity() {
             busy = false
             return
         }
+        val locale = resources.configuration.locales[0]
         layoutJob = lifecycleScope.launch {
             try {
                 val (content, initial, edited) = withContext(Dispatchers.IO) {
-                    val loaded = NativeLayout.load(File(current.assets, current.entry), current.permissions, current.assets)
+                    val loaded = NativeLayout.load(File(current.assets, current.entry), current.permissions, current.assets, locale)
                     val savedDraft = draftId?.let { id ->
                         runCatching {
                             draftFile(id).openRead().bufferedReader().use { JSONObject(it.readText()) }
@@ -359,19 +369,20 @@ class RunnerActivity : LocalizedActivity() {
                     }
                     val stored = if (loaded.fields.values.any { it.key != null }) store.storageSnapshot(current) else JSONObject()
                     val edited = buildMap {
-                        for (id in loaded.fields.keys) {
+                        for ((id, field) in loaded.fields) {
                             val draft = savedDraft?.opt(id) as? String ?: restored?.getString(id)
-                            if (draft != null) put(id, draft.takeUtf16(INPUT_LIMIT))
+                            if (draft != null) put(id, field.fieldValue(draft))
                         }
                     }
                     val initial = loaded.fields.mapValues { (id, field) ->
-                        val value = edited[id] ?: field.key?.let { (stored.opt(it) as? String).orEmpty().takeUtf16(INPUT_LIMIT) }.orEmpty()
-                        TextFieldValue(value)
+                        TextFieldValue(edited[id] ?: field.fieldValue(field.key?.let { stored.opt(it) as? String }))
                     }
                     Triple(loaded, initial, edited)
                 }
                 fields.putAll(initial)
                 drafts.putAll(edited)
+                val pages = content.pages.map { it.value }
+                pageTrail = pageTrail.filter { it in pages }.ifEmpty { pages.take(1) }
                 layout = content
                 host.record("Runtime", "Native interface launched", current)
             } catch (cancelled: CancellationException) {
@@ -390,22 +401,45 @@ class RunnerActivity : LocalizedActivity() {
         val edit = inputEdit(previous, proposed)
         fields[id] = edit.value
         if (edit.rejected) {
+            limitNotice = Any()
             overLimitField = id
         } else if (edit.value.text != previous.text) {
+            limitNotice = null
             overLimitField = null
             drafts[id] = edit.value.text
         }
         status = status?.afterEdit(id, previous, edit)
     }
 
-    private fun setValue(id: String, value: String) {
-        if (overLimitField == id) overLimitField = null
+    private fun setValue(id: String, raw: String?) {
+        val value = layout?.fields?.get(id)?.fieldValue(raw) ?: return
+        if (overLimitField == id) {
+            limitNotice = null
+            overLimitField = null
+        }
         fields[id] = TextFieldValue(value)
         drafts[id] = value
     }
 
+    private fun changeControl(id: String, raw: String) {
+        if (busy || pending != null) return
+        val field = layout?.fields?.get(id) ?: return
+        editValue(id, TextFieldValue(field.fieldValue(raw)))
+    }
+
+    private fun runEvent(script: String?) {
+        if (script == null || busy || pending != null) return
+        complete(NativeAction.Script) { runScript(it, script) }
+    }
+
+    private fun navigate(page: String) {
+        limitNotice = null
+        pageTrail = pageTrail.openPage(page)
+    }
+
     private fun run(button: NativeWidget.Button) {
         if (busy || pending != null) return
+        limitNotice = null
         val action = button.action
         val target = button.target
         val snapshot = fields[target]?.text
@@ -422,9 +456,13 @@ class RunnerActivity : LocalizedActivity() {
                         getString(R.string.runner_saved)
                     } else {
                         val value = withContext(Dispatchers.IO) { store.storage(current, "get", key, null) }
-                        setValue(field.id, value.orEmpty().takeUtf16(INPUT_LIMIT))
+                        setValue(field.id, value)
                         getString(R.string.runner_read)
                     }
+                }
+                NativeAction.Page -> {
+                    navigate(checkNotNull(target))
+                    null
                 }
                 NativeAction.Script -> runScript(current, checkNotNull(button.script))
                 NativeAction.RootInfo -> withContext(Dispatchers.IO) {
@@ -467,10 +505,10 @@ class RunnerActivity : LocalizedActivity() {
     private suspend fun runScript(current: MiniApp, id: String): String {
         val steps = checkNotNull(layout?.scripts?.get(id))
         val initial = fields.mapValues { it.value.text }
-        val debugging = ConsolePolicy.active(host.developerTools.value.scriptDebugger, current.debuggable)
+        val debugging = consolePolicy() == ConsolePolicy.Available
         val result = withContext(Dispatchers.IO) {
             if (debugging) debugScript(store, current, id, steps, initial, debugger)
-            else executeScript(store, current, steps, initial)
+            else executeScript(store, current, steps, initial) { coroutineContext.ensureActive() }
         }
         for ((id, value) in result.fields) if (fields[id]?.text != value) setValue(id, value)
         return result.status ?: getString(R.string.runner_script_done)
@@ -478,7 +516,8 @@ class RunnerActivity : LocalizedActivity() {
 
     private fun console(command: String, remote: Boolean): String {
         val current = app
-        if (current == null || !ConsolePolicy.active(host.developerTools.value.scriptDebugger, current.debuggable)) return ConsoleDenied
+        val policy = consolePolicy()
+        if (current == null || policy != ConsolePolicy.Available) return ConsoleDenied
         val parts = command.trim().split(Regex("\\s+"), limit = 2)
         val argument = parts.getOrNull(1).orEmpty()
         val verb = parts.first().lowercase(java.util.Locale.ROOT)
@@ -503,7 +542,7 @@ class RunnerActivity : LocalizedActivity() {
                     "Running $argument."
                 }
             }
-            "lan" -> if (remote) "Permission denied: manage this port on the device." else when (argument) {
+            "lan" -> if (!policy.canManageLan(remote)) "Permission denied: manage this port on the device." else when (argument) {
                 "on" -> if (lanJob == null) { startLan(); "Opening LAN port…" } else "LAN port is active or starting."
                 "off" -> { stopLan(); "LAN port closed." }
                 "status" -> (lan as? LanDebugState.Ready)?.let {
@@ -521,6 +560,7 @@ class RunnerActivity : LocalizedActivity() {
         lifecycleScope.launch {
             layoutJob?.join()
             busy = true
+            limitNotice = null
             status = null
             try {
                 if (layout == null) throw PackageError(message(R.string.runner_layout_pending))
@@ -628,9 +668,6 @@ class RunnerActivity : LocalizedActivity() {
 
     private data class Pending(val action: NativeAction, val target: String?, val writeText: String?)
 }
-
-/** Share of the runner column that the expanded debug console keeps. */
-private const val ConsoleWeight = 0.42f
 
 @Composable
 private fun OperationStatus(message: String) {

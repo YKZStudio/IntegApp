@@ -1,0 +1,11 @@
+<resources>
+    <string name="error_script_integer">第 %1$d 步：请输入 0 到 %2$d 之间的整数。</string>
+    <string name="error_script_loop">循环体应为连续的指令，不支持嵌套循环或跨越循环边界的跳转。</string>
+    <string name="error_script_budget">脚本执行超过 %1$d 条指令的上限。</string>
+    <string name="error_script_json">第 %1$d 步：请检查 JSON 类型、语法与大小限制（最多 16 层，每个容器最多 512 项）。</string>
+    <string name="error_script_index">第 %1$d 步：数组下标超出范围。</string>
+    <string name="error_script_body">HTTPS 请求正文超过 8 KiB。</string>
+    <string name="error_script_requests">每次脚本运行最多发起 %1$d 次 HTTPS 请求。</string>
+    <string name="error_script_response">HTTPS 响应超过 32 KiB 或 8,192 个 UTF-16 单元。</string>
+    <string name="error_script_network">HTTPS 请求失败、超时或响应不是有效的 UTF-8。</string>
+</resources>

@@ -140,6 +140,7 @@ class MainActivity : LocalizedActivity() {
 
     override fun onResume() {
         super.onResume()
+        model.refreshLocale(resources.configuration.locales[0])
         model.refreshAuthorization()
         model.refreshServices()
     }
@@ -268,6 +269,12 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     var authorizationRevision by mutableIntStateOf(0)
         private set
 
+    private var lastLocale: java.util.Locale? = null
+    fun refreshLocale(locale: java.util.Locale) {
+        if (lastLocale != null && lastLocale != locale) apps = store.all()
+        lastLocale = locale
+    }
+
     fun refreshAuthorization() {
         authorizationRevision++
     }
@@ -327,6 +334,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     }
 
     fun install(entry: CatalogApp) = prepareInstall {
+        if (entry.sha256 == null) throw PackageError(message(R.string.error_package_checksum))
         downloadHttps(entry.url, PACKAGE_LIMIT) { store.prepare(it, entry, progress) }
     }
 
@@ -383,10 +391,10 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun finishInstall(selection: Set<String>, accepted: Boolean) {
+    fun finishInstall(selection: Set<String>, accepted: Boolean, consent: InstallConsent) {
         if (busy) return
         val plan = installPlan ?: return
-        if (plan.license != null && !accepted) return
+        if ((plan.license != null && !accepted) || !plan.accepts(consent)) return
         installPlan = null
         busy = true
         currentProgress.value = InstallProgress(message(R.string.install_installing, plan.app.name))
@@ -396,7 +404,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
             try {
                 var lastPhase: UiText? = null
                 val app = withContext(Dispatchers.IO) {
-                    store.finish(plan, selection, accepted) { update ->
+                    store.finish(plan, selection, accepted, consent) { update ->
                         if (lastPhase != update.message) {
                             lastPhase = update.message
                             viewModelScope.launch { logInstall(update.message.resolve(english)) }
@@ -405,9 +413,11 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                     }
                 }
                 apps = withContext(Dispatchers.IO) { store.all() }
-                host.record("Packages", "Native app package installed", app)
-                logInstall("Installation complete · ${app.name} ${app.version}")
-                report(message(R.string.install_success, app.name))
+                refreshAuthorization()
+                val old = plan.update?.previous
+                host.record("Packages", if (old == null) "Native app package installed" else "Updated from ${old.version}", app)
+                logInstall("Installation complete · ${app.name} ${old?.let { it.version + " → " }.orEmpty()}${app.version}")
+                report(message(if (old == null) R.string.install_success else R.string.update_success, app.name))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -538,27 +548,52 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    var catalogSources by mutableStateOf(catalog.urls())
+        private set
+    var catalogPending by mutableStateOf(catalog.pending())
+        private set
+
     fun importCatalog(open: () -> InputStream) = updateCatalog { open().use(catalog::importFrom) }
 
-    fun importCatalog(url: String) = updateCatalog {
-        downloadHttps(url, 512L * 1024, catalog::importFrom)
+    fun importCatalog(url: String) = updateCatalog { catalog.importLink(url) }
+
+    fun forgetCatalogSource(url: String) = updateCatalog({ message(R.string.catalog_source_removed) }) {
+        catalog.forgetSource(url)
+        catalog.entries()
     }
 
-    private fun updateCatalog(load: () -> List<CatalogApp>) {
-        if (busy) return
-        busy = true
-        viewModelScope.launch {
-            try {
-                catalogApps = withContext(Dispatchers.IO) { load() }
-                report(message(R.string.catalog_import_success))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                report((error as? PackageError)?.text ?: message(R.string.catalog_import_error))
-            } finally {
-                busy = false
-            }
+    fun submitCatalog(text: String) = updateCatalog({ message(R.string.catalog_submitted) }) {
+        catalog.submit(text)
+        catalog.entries()
+    }
+
+    fun reviewCatalog(entry: CatalogApp, accept: Boolean) = updateCatalog({
+        message(if (accept) R.string.catalog_accepted else R.string.catalog_rejected)
+    }) { catalog.review(entry, accept) }
+
+    fun checkCatalogUpdates() {
+        var failed = 0
+        updateCatalog({
+            val versions = apps.associate { it.id to it.version }
+            val count = catalogApps.count { it.hasUpdate(versions[it.id]) }
+            message(R.string.catalog_checked, count, catalogSources.size - failed, failed)
+        }) {
+            failed = catalog.refresh()
+            catalog.entries()
         }
+    }
+
+    private fun updateCatalog(
+        success: () -> UiText = { message(R.string.catalog_import_success) },
+        load: () -> List<CatalogApp>
+    ) = transfer({ message(R.string.catalog_import_error) }) {
+        val (entries, sources, pending) = withContext(Dispatchers.IO) {
+            Triple(load(), catalog.urls(), catalog.pending())
+        }
+        catalogApps = entries
+        catalogSources = sources
+        catalogPending = pending
+        report(success())
     }
 
     fun setRoot(enabled: Boolean) {

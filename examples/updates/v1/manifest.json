@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "com.example.updatenote",
+  "name": {"default":"Update notebook", "zh":"升级便笺"},
+  "version": "1.0.0",
+  "author": "Example Studio",
+  "entry": "layout.json",
+  "permissions": ["clipboard"],
+  "changelog": {"default":"Save and copy a note.", "zh":"保存和复制便笺。"}
+}

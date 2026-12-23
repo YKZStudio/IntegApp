@@ -17,8 +17,12 @@ Install `IntegApp.apk` from the current test build’s **Assets**. Quick note, T
 
 | Documentation | |
 | --- | --- |
+| [87 widgets and layouts](docs/LAYOUT.md) | [Trailbook](examples/trailbook/) and [Quiet](examples/quiet/), conditional styles, controls, navigation, charts and offline media |
 | [User guide](docs/USER-GUIDE.md) | Installation, catalogs, permissions, and settings |
 | [Package format](docs/PACKAGE-FORMAT.md) | Layouts, actions, scripts, and installation data |
+| [0.4.2 updates and signatures](docs/UPDATES.md) | Author keys, in-place updates, downgrades and data migrations |
+| [Widgets and localization](docs/WIDGETS.md) · [Scripts](docs/SCRIPTS.md) | Multi-page example, data processing and networking |
+| [Catalogs](docs/CATALOG.md) | Refreshing, verification, community review and modules |
 | [Development](docs/DEVELOPMENT.md) | Build, signing, Android 12 emulator, and modules |
 | [Debugging](docs/DEBUGGING.md) | Console commands and LAN debugging |
 

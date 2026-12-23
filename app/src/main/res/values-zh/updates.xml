@@ -1,0 +1,23 @@
+<resources>
+    <string name="permission_https">HTTPS 请求</string>
+    <string name="permission_https_help">允许脚本向 HTTPS 服务器发送数据并读取响应。</string>
+    <string name="install_author">作者</string>
+    <string name="install_signed">签名校验通过 · 请与作者核对公钥指纹（SHA-256）：\n%1$s</string>
+    <string name="install_unsigned">未签名 · 作者身份未经验证</string>
+    <string name="install_trust_source">已安装的应用未签名。我信任本次来源，允许它访问原有数据并继承下列有效授权。</string>
+    <string name="install_allow_downgrade">允许本次降级。旧版本可能以不同方式读取数据。</string>
+    <string name="install_update">更新</string>
+    <string name="install_downgrade">降级</string>
+    <string name="install_reinstall">覆盖安装</string>
+    <string name="install_changes">更新日志</string>
+    <string name="install_data_kept">保留已保存的数据 · 数据结构 %1$d → %2$d</string>
+    <string name="install_retained">保留授权：%1$s</string>
+    <string name="install_new_grants">新增权限</string>
+    <string name="install_grant_help">请逐项选择。未选权限保持关闭，Android 和外部服务权限仍需单独开启。</string>
+    <string name="update_success">已更新 %1$s，重新打开即可使用新版本。</string>
+    <string name="error_author_signature">应用签名无效，请核对来源并重新下载。</string>
+    <string name="error_author_changed">签名与已安装应用的作者公钥不一致，已保留原应用。</string>
+    <string name="error_data_migration">迁移步骤缺失、无效或会覆盖已有数据，原数据未变动。</string>
+    <string name="error_update_consent">请先核对覆盖来源、新增权限和降级选项。</string>
+    <string name="error_update_recovery">更新尚待恢复。请释放存储空间并重启 IntegApp 重试。</string>
+</resources>

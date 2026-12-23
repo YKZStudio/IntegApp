@@ -1,0 +1,11 @@
+<resources>
+    <string name="media_play">播放</string>
+    <string name="media_cancel_preparing">准备中…点按取消</string>
+    <string name="media_pause">暂停</string>
+    <string name="media_resume">继续播放</string>
+    <string name="media_retry">重试</string>
+    <string name="media_unavailable">本地文件缺失、损坏或当前设备不支持此格式。</string>
+    <string name="media_undo">撤销</string>
+    <string name="media_clear">清空</string>
+    <string name="media_pad_full">已达画板上限，请撤销一笔或清空后继续。</string>
+</resources>

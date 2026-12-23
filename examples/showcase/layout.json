@@ -1,0 +1,41 @@
+{
+  "scripts": "logic.json",
+  "pages": [
+    {"id":"plan", "label":{"default":"Plan", "zh":"计划"}},
+    {"id":"seeds", "label":{"default":"Seeds", "zh":"种子"}},
+    {"id":"notes", "label":{"default":"Notes", "zh":"笔记"}}
+  ],
+  "bottomNavigation": true,
+  "widgets": [
+    {"type":"heading", "text":{"default":"Pocket garden", "zh":"口袋花园"}},
+    {"type":"card", "page":"plan", "label":{"default":"Growing conditions", "zh":"种植环境"}, "widgets":[
+      {"type":"switch", "id":"indoors", "label":{"default":"Indoor pot", "zh":"室内盆栽"}, "onChange":"light"},
+      {"type":"checkbox", "id":"ready", "label":{"default":"Soil prepared", "zh":"已备好土壤"}},
+      {"type":"radio", "id":"light", "label":{"default":"Sunlight", "zh":"光照"}, "options":[
+        {"value":"sun", "label":{"default":"Full sun", "zh":"全日照"}},
+        {"value":"shade", "label":{"default":"Partial shade", "zh":"半阴"}}
+      ]},
+      {"type":"dropdown", "id":"size", "label":{"default":"Pot size", "zh":"花盆大小"}, "options":[
+        {"value":"small", "label":{"default":"Small", "zh":"小"}},
+        {"value":"large", "label":{"default":"Large", "zh":"大"}}
+      ]}
+    ]},
+    {"type":"slider", "page":"plan", "id":"water", "initial":"40", "storageKey":"water", "label":{"default":"Water level", "zh":"水量"}},
+    {"type":"progress", "page":"plan", "source":"water", "label":{"default":"Tank", "zh":"水箱"}},
+    {"type":"button", "page":"plan", "action":"storage.save", "target":"water", "label":{"default":"Save level", "zh":"保存水量"}},
+    {"type":"divider", "page":"plan"},
+    {"type":"date", "page":"plan", "id":"day", "label":{"default":"Planting day", "zh":"播种日期"}},
+    {"type":"time", "page":"plan", "id":"hour", "label":{"default":"Water at", "zh":"浇水时间"}},
+    {"type":"button", "page":"plan", "action":"page.open", "target":"seeds", "label":{"default":"Pick seeds", "zh":"去挑种子"}},
+    {"type":"input", "page":"seeds", "id":"entry", "label":{"default":"Add a seed", "zh":"新种子"}},
+    {"type":"button", "page":"seeds", "action":"script.run", "script":"append", "label":{"default":"Add to list", "zh":"加入列表"}},
+    {"type":"grid", "page":"seeds", "label":{"default":"Seed packets", "zh":"种子袋"}, "columns":2, "source":"items", "target":"picked", "onChange":"pick"},
+    {"type":"input", "page":"seeds", "id":"picked", "label":{"default":"Selected", "zh":"已选择"}},
+    {"type":"dialog", "page":"seeds", "label":{"default":"Clear seeds", "zh":"清空种子"}, "text":{"default":"Remove all packets from this list?", "zh":"清空当前列表中的全部种子吗？"}, "script":"reset"},
+    {"type":"input", "page":"seeds", "id":"items", "lines":2, "storageKey":"items", "label":{"default":"Seed list (JSON)", "zh":"种子列表（JSON）"}, "initial":{"default":"[\"Dill\",\"Basil\",\"Mint\"]", "zh":"[\"莳萝\",\"罗勒\",\"薄荷\"]"}},
+    {"type":"list", "page":"notes", "label":{"default":"Tap a plant to write a heading", "zh":"点选植物生成标题"}, "source":"items", "target":"picked", "onChange":"pick"},
+    {"type":"input", "page":"notes", "id":"note", "lines":4, "label":{"default":"Markdown", "zh":"Markdown 笔记"}, "initial":{"default":"## My garden\n- **Water** at dawn\n- Check `soil`", "zh":"## 我的小花园\n- 清晨**浇水**\n- 检查 `土壤`"}},
+    {"type":"markdown", "page":"notes", "source":"note"},
+    {"type":"markdown", "page":"notes", "text":{"default":"*Tip:* edit the text above to preview changes.", "zh":"*提示：* 修改上方文字即可预览效果。"}}
+  ]
+}

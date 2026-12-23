@@ -1,0 +1,11 @@
+<resources>
+    <string name="media_play">Play</string>
+    <string name="media_cancel_preparing">Preparing… Cancel</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_resume">Resume</string>
+    <string name="media_retry">Try again</string>
+    <string name="media_unavailable">This local file is missing, damaged or unsupported on this device.</string>
+    <string name="media_undo">Undo</string>
+    <string name="media_clear">Clear</string>
+    <string name="media_pad_full">Drawing limit reached. Undo a stroke or clear the pad to continue.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the embedded date wheels distinct from the full month in CalendarView. -->
+    <style name="ExtraControlDatePicker" parent="@android:style/Widget.Material.DatePicker">
+        <item name="android:datePickerMode">spinner</item>
+        <item name="android:calendarViewShown">false</item>
+    </style>
+    <string name="extra_toggle_on">%1$s · On</string>
+    <string name="extra_toggle_off">%1$s · Off</string>
+    <string name="extra_increase">Increase %1$s</string>
+    <string name="extra_decrease">Decrease %1$s</string>
+    <string name="extra_clear">Clear %1$s</string>
+    <string name="extra_search">Search %1$s</string>
+    <string name="extra_options">Show options for %1$s</string>
+    <string name="extra_red">Red</string>
+    <string name="extra_green">Green</string>
+    <string name="extra_blue">Blue</string>
+</resources>

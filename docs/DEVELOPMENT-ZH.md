@@ -11,6 +11,10 @@ python3 -m unittest discover -s tools -v
 
 宿主最低支持 Android 8.0。Python 3.10+ 用于测试打包、独立示例应用与调试客户端。推送源码、提交 PR 或手动运行 CI 会执行以上检查，并核对 APK 包名与不可调试属性、留存测试和 Lint 报告。默认输出 `app/build/outputs/apk/release/app-release-unsigned.apk`，签名前不能安装。应用包和脚本见[应用包格式](PACKAGE-FORMAT-ZH.md)，软件库目录见[使用指南](USER-GUIDE-ZH.md#软件库)。
 
+默认单 worker、关闭并行项目，Kotlin 在 Gradle 进程内编译（堆 896 MiB、元空间 384 MiB），测试进程单开、堆 224 MiB。在资源较少的 Linux 主机上建议逐项执行，例如 `nice -n 16 ionice -c 3 taskset -c 0 ./gradlew --no-daemon --max-workers=1 :app:testReleaseUnitTest`（选择系统允许的 CPU）。这些是各进程的限制，并非总驻留内存上限。集成应用签名另需 OpenSSL，见[更新与签名](UPDATES-ZH.md)。
+
+本地试用可执行 `./gradlew --no-daemon :app:assembleDebug`，安装 `app/build/outputs/apk/debug/app-debug.apk`。它使用调试签名、名称 IntegApp QA 和独立包名 `io.integapp.android.qa`，可与正式宿主共存，应用和数据独立。它不用于验证宿主 APK 的同签名覆盖升级。
+
 日常 CI 包含备份故障注入、回滚恢复、编辑长度和导入校验回归测试。测试使用临时目录和模拟的 Android 文件、偏好设置接口，不会接触设备数据。可用 `./gradlew :app:testReleaseUnitTest --tests '*Backup*'` 单独检查备份。系统文件选择器、Activity 重建和真实存储仍需真机验证。
 
 release 开启 R8 优化、混淆与资源裁剪。CI 检查映射文件中实际发生的应用类改名，并保存未签名 APK 七天。请将对应构建的 `app/build/outputs/mapping/release/mapping.txt` 与 APK 摘要一起私下归档，便于用 Retrace 还原崩溃堆栈。
@@ -26,16 +30,16 @@ release 开启 R8 优化、混淆与资源裁剪。CI 检查映射文件中实�
 构建官方 APK 时，使用包含 `integapp-release` 条目的私有 PKCS #12 密钥库，在环境中安全设置 `INTEGAPP_SIGNING_PASSWORD`，然后运行以下命令。
 
 ```sh
-./gradlew :app:assembleRelease -PintegappSigningKeystore=/absolute/path/to/IntegApp-release-signing.p12
+./gradlew :app:assembleRelease -PintegappSigningKeystore=sign.p12
 ```
 
 构建会检查私钥条目和证书指纹。请妥善备份密钥库和密码。只有 release 使用该签名，输出为 `app/build/outputs/apk/release/app-release.apk`，省略密钥时不会回退到调试签名。
 
 ## 发布发行版
 
-在 `app/build.gradle.kts` 中直接设置显示版本 `releaseVersion`，每次发布递增 `versionCode`（0.4.1 为 24）。`0.` 前缀仍表示预发行，与 Android 构建类型无关。发布前使用已签名的候选包完成[真机回归清单](DEVICE-REGRESSION-ZH.md)。发布流程会检查包名、版本名、不可调试标志和签名证书。
+在 `app/build.gradle.kts` 中直接设置显示版本 `releaseVersion`，每次发布递增 `versionCode`（0.4.2 为 26）。`0.` 前缀仍表示预发行，与 Android 构建类型无关。发布前使用已签名的候选包完成[真机回归清单](DEVICE-REGRESSION-ZH.md)。发布流程会检查包名、版本名、不可调试标志和签名证书。
 
-分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.4.1-release.apk` 放在 `distribution/v0.4.1` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk` 和六个独立应用包，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
+分支和文件名使用 APK 的显示版本。例如，将签名后的 `IntegApp-0.4.2-release.apk` 放在 `distribution/v0.4.2` 分支，在 `.release/SHA256SUMS` 中记录校验和，并在 `.release/SOURCE` 中记录源码提交 SHA。英文说明写入 `.release/NOTES.md`，简体中文说明写入 `.release/NOTES-ZH.md`。流程会合并两份说明、上传 `IntegApp.apk` 和六个独立应用包，并将 `v0.` 版本标为预发行。修改已发布的说明时，流程会先核对标签和现有 APK。
 
 在发行分支上为每个应用生成中英文安装包。
 

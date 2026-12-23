@@ -1,0 +1,23 @@
+<resources>
+    <string name="permission_https">HTTPS requests</string>
+    <string name="permission_https_help">Allow scripts to send data to HTTPS servers and read responses.</string>
+    <string name="install_author">Author</string>
+    <string name="install_signed">Signature verified · Compare the key fingerprint with the author (SHA-256):\n%1$s</string>
+    <string name="install_unsigned">Unsigned · Author identity not verified</string>
+    <string name="install_trust_source">The installed app is unsigned. I trust this source to access existing data and retained permissions.</string>
+    <string name="install_allow_downgrade">Allow this downgrade. Older versions may interpret data differently.</string>
+    <string name="install_update">Update</string>
+    <string name="install_downgrade">Downgrade</string>
+    <string name="install_reinstall">Reinstall</string>
+    <string name="install_changes">What’s new</string>
+    <string name="install_data_kept">Saved data will be preserved · Data schema %1$d → %2$d</string>
+    <string name="install_retained">Keep permissions: %1$s</string>
+    <string name="install_new_grants">New permissions</string>
+    <string name="install_grant_help">Select permissions individually. Unchecked permissions stay off. Android and external services may require separate access.</string>
+    <string name="update_success">Updated %1$s. Reopen the app to use the new version.</string>
+    <string name="error_author_signature">Invalid package signature. Verify the source and download again.</string>
+    <string name="error_author_changed">The package was not signed by the installed author key. The installed app was kept.</string>
+    <string name="error_data_migration">The data migration is missing, invalid or would overwrite an existing value. No changes made.</string>
+    <string name="error_update_consent">Review the replacement, permissions and downgrade settings first.</string>
+    <string name="error_update_recovery">Recovery pending. Free some space and restart IntegApp to retry.</string>
+</resources>

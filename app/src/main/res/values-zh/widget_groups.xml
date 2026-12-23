@@ -1,0 +1,5 @@
+<resources>
+    <string name="group_expanded">已展开</string>
+    <string name="group_collapsed">已收起</string>
+    <string name="group_open_drawer">打开导航菜单</string>
+</resources>

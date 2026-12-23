@@ -9,6 +9,8 @@
 3. Review the package version, permissions, license, download size, and any installation options. Accept the license when the package includes one, then confirm. IntegApp verifies the size and SHA-256 of every selected download before completing the installation. If installation fails, temporary files are cleaned up.
 4. Search the list of integrated apps by name or package ID. Tap a card to open the app and use Android Back to leave it. Tap the gear to manage permissions or add a home-screen shortcut. Uninstallation removes the app's local data and disables its shortcuts.
 
+**Update an installed app:** Save your edits, then import a package with the same ID or update from the library. Check versions, fingerprint and changes. An unsigned predecessor requires explicit trust. Still-valid grants are retained; added permissions are individually opt-in. Downgrades need separate confirmation. Migration conflicts and failed checks leave the previous version in place. Restart to recover an interrupted swap. See [Updates and signatures](UPDATES.md).
+
 ## File access and system services
 
 - New permissions are off by default and can be set per app. File actions open Android's document picker. The user chooses which UTF-8 text file to read or where to save it. Reading and writing are granted separately. Each document is limited to 8,192 characters.
@@ -18,7 +20,7 @@
 
 ## Software Library
 
-Choose **Software Library → Import catalog** and select a local JSON file or enter an HTTPS link. Catalogs merge by app ID, with the latest imported entry winning. Search by name, package ID, or description, and filter by installable or installed apps. **Review and install** downloads and checks the app package, then shows its license and options. Optional assets download after confirmation.
+Choose **Software Library → Import catalog** and select a local JSON file or enter an HTTPS link. Catalogs merge by item type and ID. Unverified items cannot replace officially verified entries. Search by name, ID, description, author, version or category, and filter by availability, installation status, updates, official verification or modules. **Check for updates** refreshes saved links and compares versions without installing anything. **Review and install** downloads and checks the app package, then shows its license and options. Optional assets download after confirmation.
 
 ```json
 {
@@ -29,13 +31,14 @@ Choose **Software Library → Import catalog** and select a local JSON file or e
       "name": "Notes",
       "version": "1.0.0",
       "description": "A local notes example",
-      "url": "https://example.com/notes.integapp"
+      "url": "https://example.com/notes.integapp",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     }
   ]
 }
 ```
 
-Replace the example URL with your app package's HTTPS address. The `description` and `sha256` fields are optional. Provide a 64-digit hexadecimal SHA-256 to verify the package in addition to its app ID and version. Catalogs are limited to 512 KiB and the library keeps up to 200 imported entries. HTTPS redirects are supported.
+Replace the URL and `sha256` with the actual HTTPS address and 64-digit SHA-256 of the package. Legacy entries without a hash are browse-only. IntegApp checks the digest, app ID and version. Catalogs are limited to 512 KiB and 200 entries. See [Catalogs](CATALOG.md) for categories, authors, screenshots, history, refresh, official signatures, local community review and module distribution.
 
 ## Backup and migration (0.4+)
 
@@ -55,7 +58,9 @@ Choose system, light, or dark appearance. You can select a preset accent, pick a
 
 ## Developer tools and logs
 
-The Version card at the bottom of Settings shows the version name and build number. Tap it seven times to reveal the Developer tab. Once enabled, tap the card once to open that tab. Drawing diagnostics include touch indicators, pointer location, redraw indicators, layout bounds, and animation scales. Dynamic debugging opens a collapsible English console pinned to the bottom of every integrated app; the arrow in its header collapses it to a single row. See the [debugging guide](DEBUGGING.md).
+The Version card at the bottom of Settings shows the version name and build number. Tap it seven times to reveal the Developer tab. Once enabled, tap the card once to open that tab. Drawing diagnostics include touch indicators, pointer location, redraw indicators, layout bounds, and animation scales.
+
+Dynamic debugging floats `debug` over the app without reserving a footer. Tap to open the console; tap again or press Back to close. Drag the available button when closed. In Debug button position and colors, preview and change its position and both colors (default: bottom left, green when available and red when disabled). Scripts run continuously by default. Enter `pause` before triggering a script to step through it, or `help` for commands. Turning off Dynamic debugging hides the button and console. See the [debugging guide](DEBUGGING.md).
 
 Log entries are selectable plain text, newest first. Scroll horizontally to read long lines. Filter by source, app, event category, or search term. Export saves the filtered results and clearing logs asks for confirmation. Up to 120 installation events and 250 debug events are retained. Events are recorded in English. Existing logs and package-supplied strings keep their original language. User input, document paths, notification bodies, and service return values are excluded from logs.
 

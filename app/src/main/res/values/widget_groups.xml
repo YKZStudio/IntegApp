@@ -1,0 +1,5 @@
+<resources>
+    <string name="group_expanded">Expanded</string>
+    <string name="group_collapsed">Collapsed</string>
+    <string name="group_open_drawer">Open navigation</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="display_loading">正在加载…</string>
+    <string name="display_start">开始</string>
+    <string name="display_pause">暂停</string>
+    <string name="display_resume">继续</string>
+    <string name="display_reset">重置</string>
+    <string name="display_expand">显示全文</string>
+    <string name="display_collapse">收起</string>
+    <string name="display_previous">上一张卡片</string>
+    <string name="display_next">下一张卡片</string>
+    <string name="display_position">第 %1$d 张，共 %2$d 张</string>
+    <string name="display_no_chart">暂无可绘制的数据。请每行输入一个“名称:数值”。</string>
+</resources>

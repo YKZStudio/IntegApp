@@ -96,7 +96,8 @@ internal class Modules private constructor(context: Context) {
 }
 
 internal fun parseModule(source: String): ModuleDefinition = try {
-    val root = JSONObject(source)
+    // Some legacy patches address more than 512 widgets. Keep the existing byte cap.
+    val root = readBoundedJson(source, MODULE_LIMIT) as JSONObject
     require(root.opt("format") == 1)
     val id = root.textField("id", 80)
     require(packageId.matches(id))
@@ -155,9 +156,21 @@ internal fun List<InstalledModule>.appModulePatch(app: MiniApp): AppModulePatch?
 internal fun NativeWidget.withModuleLabel(label: String?): NativeWidget {
     if (label == null) return this
     return when (this) {
-        is NativeWidget.Text -> copy(value = label)
+        is StyledWidget -> copy(content = content.withModuleLabel(label))
+        is WidgetGroup -> copy(label = label)
+        is WidgetSpace -> this
+        is DisplayWidget -> copy(label = label)
+        is MediaWidget -> copy(label = label)
+        is NativeWidget.Text -> copy(value = label, source = null)
         is NativeWidget.Input -> copy(label = label)
         is NativeWidget.Button -> copy(label = label)
         is NativeWidget.Picture -> copy(label = label)
+        is NativeWidget.Control -> copy(label = label)
+        is NativeWidget.Card -> copy(label = label)
+        is NativeWidget.Collection -> copy(label = label)
+        is NativeWidget.Progress -> copy(label = label)
+        is NativeWidget.Dialog -> copy(label = label)
+        is NativeWidget.Markdown -> copy(text = label, source = null)
+        NativeWidget.Divider -> this
     }
 }

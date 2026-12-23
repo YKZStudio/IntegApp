@@ -1,0 +1,29 @@
+{
+  "scripts": {
+    "light": [
+      {"op":"field.set", "target":"light", "value":"sun"},
+      {"op":"if.equal", "value":{"field":"indoors"}, "other":"true", "skip":1},
+      {"op":"field.set", "target":"light", "value":"shade"}
+    ],
+    "append": [
+      {"op":"text.trim", "target":"entry", "value":{"field":"entry"}},
+      {"op":"text.length", "target":"picked", "value":{"field":"entry"}},
+      {"op":"if.greater", "value":{"field":"picked"}, "other":"0", "skip":3},
+      {"op":"array.append", "target":"items", "value":{"field":"items"}, "other":{"field":"entry"}},
+      {"op":"data.put", "key":"items", "value":{"field":"items"}},
+      {"op":"status", "value":{"default":"Seed list saved", "zh":"已保存种子列表"}},
+      {"op":"field.set", "target":"picked", "value":{"field":"entry"}},
+      {"op":"field.set", "target":"entry", "value":""}
+    ],
+    "pick": [
+      {"op":"text.concat", "target":"note", "value":"## ", "other":{"field":"picked"}},
+      {"op":"status", "value":{"field":"picked"}}
+    ],
+    "reset": [
+      {"op":"field.set", "target":"picked", "value":""},
+      {"op":"field.set", "target":"items", "value":"[]"},
+      {"op":"data.put", "key":"items", "value":"[]"},
+      {"op":"status", "value":{"default":"List cleared", "zh":"已清空列表"}}
+    ]
+  }
+}

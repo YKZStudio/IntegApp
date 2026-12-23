@@ -70,6 +70,17 @@ internal class HostState private constructor(context: Context) {
         currentRootEnabled.value = enabled
     }
 
+    // Style persists independently of developer permissions and never enables debugging.
+    private val currentDebugButton = MutableStateFlow(prefs.readDebugButton())
+    val debugButton = currentDebugButton.asStateFlow()
+
+    @Synchronized
+    fun setDebugButton(style: DebugButtonStyle) {
+        if (!currentDeveloperMode.value || currentDebugButton.value == style) return
+        prefs.edit { writeDebugButton(style) }
+        currentDebugButton.value = style
+    }
+
     private val currentDeveloperMode = MutableStateFlow(prefs.getBoolean("debug", false))
     private val currentDeveloperTools = MutableStateFlow(
         if (currentDeveloperMode.value) DeveloperTools(

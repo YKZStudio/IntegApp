@@ -1,0 +1,8 @@
+{
+  "widgets": [
+    {"type":"heading", "text":{"default":"Notebook 1.0", "zh":"便笺 1.0"}},
+    {"type":"input", "id":"text", "label":{"default":"Note", "zh":"便笺"}, "storageKey":"note", "lines":4},
+    {"type":"button", "action":"storage.save", "target":"text", "label":{"default":"Save", "zh":"保存"}},
+    {"type":"button", "action":"clipboard.copy", "target":"text", "label":{"default":"Copy", "zh":"复制"}}
+  ]
+}

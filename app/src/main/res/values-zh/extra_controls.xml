@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extra_toggle_on">%1$s · 开</string>
+    <string name="extra_toggle_off">%1$s · 关</string>
+    <string name="extra_increase">增加%1$s</string>
+    <string name="extra_decrease">减少%1$s</string>
+    <string name="extra_clear">清空%1$s</string>
+    <string name="extra_search">搜索%1$s</string>
+    <string name="extra_options">显示%1$s选项</string>
+    <string name="extra_red">红色</string>
+    <string name="extra_green">绿色</string>
+    <string name="extra_blue">蓝色</string>
+</resources>

@@ -2,6 +2,8 @@
 
 [English](PACKAGE-FORMAT.md)
 
+**0.4.2 扩展（仍为格式 2）**：[版本、作者签名及迁移](UPDATES-ZH.md) · [多语言、组件与页面](WIDGETS-ZH.md) · [JSON、数组、循环及 HTTPS](SCRIPTS-ZH.md) · [软件库与模块](CATALOG-ZH.md)。下文列出向后兼容的基础功能。
+
 一个 `.integapp` 是 ZIP 文件。包根目录放 `manifest.json`，另放入口布局 JSON 和可选 PNG 图标。以下示例声明文件读取能力。
 
 ```json
@@ -111,4 +113,4 @@ python3 tools/pack.py path/to/project output.integapp
 
 文本、计算及新增的四个条件指令要求宿主 0.4 及以上，包格式仍为 2。`skip` 是正整数，最大为剩余指令数。输入和文本字面量上限为 8,192 个 UTF-16 单元，生成的文本超限时截断且不拆开代理对。计算和数值比较使用十进制字符串，允许正负号、ASCII 数字和小数点，不接受科学计数法；去除首尾空格、制表符和换行后最多 128 个字符。结果也限 128 字符，除法按 HALF_UP 四舍五入至小数点后最多 12 位。数字无效、除数为零或计算溢出时终止脚本，不提交数据。可运行示例见[计数器示例](../examples/starters/zh/counter/logic.json)。
 
-`value` 和 `other` 可填字符串或 `{"field":"输入框ID"}`。单个脚本最多 64 条指令，一个布局最多使用 48 个脚本。脚本只能调用表中的操作。键值数据按应用隔离，与 `storage.save` 和 `storage.load` 共用，每个应用最多 512 条键值及 4 MiB。脚本内的数据更改在全部指令成功后保存。
+`value` 和 `other` 可填字符串、语言映射或 `{"field":"字段ID"}`。单个脚本最多 64 条源指令，一个布局最多使用 48 个脚本。0.4.2 的扩展指令和执行上限见[脚本参考](SCRIPTS-ZH.md)；JSON 和 HTTPS 结果超长时会报错而非截断。键值数据按应用隔离，与 `storage.save` 和 `storage.load` 共用，每个应用最多 512 条键值及 4 MiB。脚本内的数据更改在全部指令成功后保存。

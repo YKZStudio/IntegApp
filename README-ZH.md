@@ -17,8 +17,12 @@ IntegApp 是一个 Android 宿主。它将 `.integapp` 包的声明式布局呈�
 
 | 文档 | 内容 |
 | --- | --- |
+| [87 种组件与布局](docs/LAYOUT-ZH.md) | [山行手帐](examples/trailbook/) 与 [静读](examples/quiet/)、条件显示、原生控件、自适应导航、图表和离线媒体 |
 | [使用指南](docs/USER-GUIDE-ZH.md) | 安装、软件库、权限与设置 |
 | [集成应用包格式](docs/PACKAGE-FORMAT-ZH.md) | 布局、操作、脚本和安装数据 |
+| [0.4.2 更新与签名](docs/UPDATES-ZH.md) | 作者身份、覆盖更新、降级和数据迁移 |
+| [组件和本地化](docs/WIDGETS-ZH.md) · [脚本](docs/SCRIPTS-ZH.md) | 多页示例、数据处理与网络请求 |
+| [软件库](docs/CATALOG-ZH.md) | 订阅、校验、社区审核与模块分发 |
 | [开发文档](docs/DEVELOPMENT-ZH.md) | 构建、签名、Android 12 模拟器和模块 |
 | [调试手册](docs/DEBUGGING-ZH.md) | 控制台指令和局域网调试 |
 

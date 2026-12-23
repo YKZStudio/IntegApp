@@ -2,6 +2,8 @@ package io.integapp.android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -101,7 +103,7 @@ internal fun CustomColorDialog(initial: Color, onDismiss: () -> Unit, onSave: (C
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.color_custom_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Canvas(
                     Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(12.dp))
                         .semantics { contentDescription = spectrumLabel }

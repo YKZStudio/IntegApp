@@ -1,0 +1,13 @@
+<resources>
+    <string name="display_loading">Loading…</string>
+    <string name="display_start">Start</string>
+    <string name="display_pause">Pause</string>
+    <string name="display_resume">Resume</string>
+    <string name="display_reset">Reset</string>
+    <string name="display_expand">Show full text</string>
+    <string name="display_collapse">Collapse</string>
+    <string name="display_previous">Previous card</string>
+    <string name="display_next">Next card</string>
+    <string name="display_position">%1$d of %2$d</string>
+    <string name="display_no_chart">No data to plot. Enter one label:value per line.</string>
+</resources>

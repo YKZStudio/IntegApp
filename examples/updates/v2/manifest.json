@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "com.example.updatenote",
+  "name": {"default":"Update notebook", "zh":"升级便笺"},
+  "version": "2.0.0",
+  "author": "Example Studio",
+  "entry": "layout.json",
+  "permissions": ["clipboard", "fileWrite"],
+  "changelog": {
+    "default":"Your note now supports Markdown preview. Saving to a text file is optional.",
+    "zh":"保留旧便笺，新增 Markdown 预览。可选授权导出文本文件。"
+  },
+  "dataVersion": 2,
+  "migrations": [
+    {"from":1, "to":2, "rename":{"note":"body"}},
+    {"from":2, "to":1, "rename":{"body":"note"}}
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "scripts": {
+    "refresh": [
+      {
+        "op": "math.add",
+        "value": {
+          "field": "visits"
+        },
+        "other": "1",
+        "target": "visits"
+      },
+      {
+        "op": "status",
+        "value": {
+          "field": "visits"
+        }
+      }
+    ],
+    "save": [
+      {
+        "op": "data.put",
+        "key": "journal",
+        "value": {
+          "field": "note"
+        }
+      },
+      {
+        "op": "status",
+        "value": {
+          "default": "Journal saved",
+          "zh": "已保存手帐"
+        }
+      }
+    ],
+    "clear": [
+      {
+        "op": "field.set",
+        "target": "note",
+        "value": ""
+      }
+    ],
+    "ready": [
+      {
+        "op": "status",
+        "value": {
+          "default": "Confirmed",
+          "zh": "已确认"
+        }
+      }
+    ],
+    "search": [
+      {
+        "op": "field.set",
+        "target": "stop",
+        "value": {
+          "field": "searchText"
+        }
+      },
+      {
+        "op": "status",
+        "value": {
+          "field": "stop"
+        }
+      }
+    ]
+  }
+}

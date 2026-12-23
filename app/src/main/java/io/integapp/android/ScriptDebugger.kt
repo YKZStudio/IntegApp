@@ -20,8 +20,11 @@ internal data class ScriptPause(
     val totalLines: Int,
     val instruction: ScriptStep,
     val fields: Map<String, String>,
-    val status: String?
-)
+    val status: String?,
+    val loop: ScriptLoop? = null
+) {
+    val operation: String get() = instruction.op.wire + (loop?.let { " · loop ${it.iteration}/${it.count}" } ?: "")
+}
 
 internal data class DebuggerState(
     val script: String? = null,
@@ -31,8 +34,8 @@ internal data class DebuggerState(
 
 internal class ScriptDebugStopped : CancellationException()
 
-internal class ScriptDebugger {
-    private val current = MutableStateFlow(DebuggerState())
+internal class ScriptDebugger(private val pauseInitially: Boolean = true) {
+    private val current = MutableStateFlow(DebuggerState(pauseEachStep = pauseInitially))
     val state = current.asStateFlow()
 
     private var edits = mutableMapOf<String, String>()
@@ -86,9 +89,11 @@ internal class ScriptDebugger {
     }
 
     @Synchronized
-    fun stop() {
+    fun stop(resetSession: Boolean = false) {
         stopping = true
-        resume(current.value.pauseEachStep)
+        // The master switch ends the session. A local `stop` only ends the run.
+        if (resetSession) breakpoint = null
+        resume(if (resetSession) pauseInitially else current.value.pauseEachStep)
     }
 
     @Synchronized
@@ -100,7 +105,7 @@ internal class ScriptDebugger {
         val state = current.value
         return when (verb) {
             "help" -> "help · status · vars · get FIELD · set FIELD VALUE · next · continue · pause · break N · stop"
-            "status" -> state.pause?.let { "${it.script} paused at ${it.line}/${it.totalLines}: ${it.instruction.op.wire}" }
+            "status" -> state.pause?.let { "${it.script} paused at ${it.line}/${it.totalLines}: ${it.operation}" }
                 ?: state.script?.let { "$it running" }
                 ?: if (state.pauseEachStep) "Idle. Pause on each instruction is armed." else "Idle. Continuous mode."
             "vars" -> state.pause?.let { frame ->
@@ -149,7 +154,8 @@ internal class ScriptDebugger {
             "break" -> {
                 val n = parts.getOrNull(1)?.toIntOrNull()
                 val frame = state.pause
-                if (frame == null || n == null || n !in (frame.line + 1)..frame.totalLines) {
+                val repeats = frame?.loop?.let { n != null && n in it.firstLine..it.lastLine && it.iteration < it.count } == true
+                if (frame == null || n == null || (!repeats && n !in (frame.line + 1)..frame.totalLines)) {
                     "While paused, use break N with a later instruction number."
                 } else {
                     breakpoint = n
@@ -179,13 +185,18 @@ internal suspend fun debugScript(
     script: String,
     steps: List<ScriptStep>,
     initial: Map<String, String>,
-    debugger: ScriptDebugger
+    debugger: ScriptDebugger,
+    connect: ScriptConnection = ::openScriptConnection
 ): ScriptResult {
     debugger.begin(script)
     try {
         val original = store.readScriptData(app)
         val data = JSONObject(original)
-        val run = ScriptRun(store, app, steps, initial)
+        val context = coroutineContext
+        val run = ScriptRun(store, app, steps, initial, connect) {
+            context.ensureActive()
+            debugger.ensureRunning()
+        }
         while (run.hasNext) {
             coroutineContext.ensureActive()
             run.replaceFields(debugger.beforeInstruction(run.line) { run.paused(script) })
@@ -202,16 +213,18 @@ internal suspend fun debugScript(
     }
 }
 
-/**
- * One place decides whether the debug console exists and whether it may act.
- *
- * Mounting and acting are separate on purpose: the pane is mounted as soon as
- * interactive debugging is on, so the user always sees the console and the reason it
- * is unavailable, instead of an empty screen that looks broken.
- */
-internal object ConsolePolicy {
-    fun mounted(interactiveDebugging: Boolean): Boolean = interactiveDebugging
+/** Expansion is presentation only: it never grants or revokes command or LAN access. */
+internal enum class ConsolePolicy {
+    Hidden, Disabled, Available;
 
-    fun active(interactiveDebugging: Boolean, appDebuggable: Boolean): Boolean =
-        interactiveDebugging && appDebuggable
+    fun expanded(requested: Boolean): Boolean = this == Available && requested
+    fun canManageLan(remote: Boolean): Boolean = this == Available && !remote
+
+    companion object {
+        fun resolve(interactiveDebugging: Boolean, appDebuggable: Boolean, layoutReady: Boolean): ConsolePolicy = when {
+            !interactiveDebugging -> Hidden
+            !appDebuggable || !layoutReady -> Disabled
+            else -> Available
+        }
+    }
 }

@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_choose_date">Choose date</string>
+    <string name="widget_choose_time">Choose time</string>
+    <string name="widget_empty">No items yet</string>
+</resources>

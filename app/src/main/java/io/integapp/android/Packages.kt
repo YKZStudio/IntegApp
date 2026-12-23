@@ -20,6 +20,7 @@ enum class Capability(
     @get:androidx.annotation.StringRes val label: Int,
     @get:androidx.annotation.StringRes val description: Int
 ) {
+    Https("https", R.string.permission_https, R.string.permission_https_help),
     Camera("camera", R.string.permission_camera, R.string.permission_camera_help),
     Notifications("notifications", R.string.permission_notifications, R.string.permission_notifications_help),
     Clipboard("clipboard", R.string.permission_clipboard, R.string.permission_clipboard_help),
@@ -48,7 +49,13 @@ data class MiniApp(
     val directory: File,
     val instance: String,
     val icon: String?,
-    val debuggable: Boolean = true
+    val debuggable: Boolean = true,
+    // Keep the shortcut/notification instance stable, but invalidate stale editors on update.
+    val revision: String = instance,
+    val author: String = "",
+    val signer: String? = null,
+    val dataVersion: Int = 1,
+    val changelog: String = ""
 ) {
     val assets get() = File(directory, "files")
     val isNative get() = format == 2
@@ -88,8 +95,13 @@ internal const val STORAGE_LIMIT = 4 * MIB
 internal const val STORAGE_KEY_LIMIT = 100
 internal const val STORAGE_VALUE_LIMIT = 65_536
 
-class IntegStore private constructor(context: Context) {
+class IntegStore private constructor(private val context: Context) {
     private val root = File(context.filesDir, "miniapps").apply { mkdirs() }
+    private val locale: java.util.Locale get() {
+        val prefs = context.getSharedPreferences("host", Context.MODE_PRIVATE)
+        val language = AppLanguage.fromPreference(prefs?.getString(AppLanguage.PreferenceKey, null))
+        return language.tag?.let(java.util.Locale::forLanguageTag) ?: java.util.Locale.getDefault()
+    }
 
     @Synchronized
     fun all(): List<MiniApp> = root.listFiles().orEmpty()
@@ -147,12 +159,22 @@ class IntegStore private constructor(context: Context) {
         if (expected != null && (app.id != expected.id || app.version != expected.version)) {
             throw PackageError(message(R.string.error_package_identity))
         }
-        if (!allowExisting && File(root, app.id).exists()) throw PackageError(message(R.string.error_package_already_installed_help))
-        return validatePackage(app)
+        val plan = validatePackage(app)
+        // Backup previews must never turn an offline restore into a package replacement.
+        return if (allowExisting) plan else reviewReplacement(plan)
+    }
+
+    @Synchronized
+    internal fun reviewReplacement(plan: InstallPlan): InstallPlan {
+        val live = File(root, plan.app.id)
+        if (!live.exists()) return plan
+        val previous = openRecord(live)
+        val options = readObject(File(live, "install.json")).optJSONObject("options")
+        return plan.updating(previous, grants(previous), options)
     }
 
     internal fun validatePackage(app: MiniApp): InstallPlan {
-        NativeLayout.load(File(app.assets, app.entry), app.permissions, app.assets)
+        NativeLayout.load(File(app.assets, app.entry), app.permissions, app.assets, locale)
         app.iconFile?.let { icon ->
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(icon.path, bounds)
@@ -167,8 +189,10 @@ class IntegStore private constructor(context: Context) {
         plan: InstallPlan,
         selection: Set<String>,
         accepted: Boolean,
+        consent: InstallConsent = InstallConsent(),
         progress: (InstallProgress) -> Unit
     ): MiniApp {
+        if (!plan.accepts(consent)) throw PackageError(message(R.string.error_update_consent))
         if (plan.license != null && !accepted) throw PackageError(message(R.string.error_install_license))
         if (selection.any { id -> plan.options.none { it.id == id } }) throw PackageError(message(R.string.error_install_option))
         val app = plan.app
@@ -196,14 +220,17 @@ class IntegStore private constructor(context: Context) {
                 }
             }
             progress(InstallProgress(message(R.string.install_writing)))
-            return commitInstallation(plan, selection)
+            return commitInstallation(plan, selection, consent)
         } catch (error: Exception) {
             resourceDir.deleteRecursively()
             throw error
         }
     }
 
-    internal fun commitInstallation(plan: InstallPlan, selection: Set<String>): MiniApp {
+    internal fun commitInstallation(
+        plan: InstallPlan, selection: Set<String>, consent: InstallConsent = InstallConsent()
+    ): MiniApp {
+        if (!plan.accepts(consent)) throw PackageError(message(R.string.error_update_consent))
         val app = plan.app
         check(app.directory.parentFile == root && app.directory.name.startsWith(".import-"))
         val options = JSONObject()
@@ -217,9 +244,32 @@ class IntegStore private constructor(context: Context) {
         ) throw PackageError(message(R.string.error_install_save))
         return synchronized(this) {
             val destination = File(root, app.id)
-            if (destination.exists()) throw PackageError(message(R.string.error_package_already_installed))
-            if (!app.directory.renameTo(destination)) throw PackageError(message(R.string.error_install_save))
-            app.copy(directory = destination)
+            if (File(root, ".rollback-${app.id}").exists()) throw PackageError(message(R.string.error_update_recovery))
+            val update = plan.update
+            if (update == null) {
+                if (destination.exists()) throw PackageError(message(R.string.error_package_already_installed))
+                // Restored packages may already have explicitly reviewed offline grants.
+                if (consent.grants.isNotEmpty()) replaceGrants(app, consent.grants)
+                if (!app.directory.renameTo(destination)) throw PackageError(message(R.string.error_install_save))
+                return@synchronized app.copy(directory = destination)
+            }
+            val old = update.previous
+            if (old.directory != destination || !isCurrent(old)) throw PackageError(message(R.string.error_app_removed))
+            if (old.signer != null && old.signer != app.signer) throw PackageError(message(R.string.error_author_changed))
+            // Snapshot only under the store lock, after all downloads. A revocation during
+            // review wins, and an old editor cannot write through the new revision.
+            val retained = grants(old).intersect(update.retained).intersect(app.permissions)
+            val values = migrateData(storageSnapshot(old), update.migrations)
+            val data = values.keys().asSequence().associateWith { values.getString(it) }
+            restoreData(app, AppBackup(app.id, app.version, data), retained + consent.grants)
+            File(app.directory, "revision").writeText(app.revision)
+            File(app.directory, "instance").writeText(old.instance)
+            UpdateFiles(destination).replace(app.directory) {
+                openRecord(destination, verifyingPromotion = true).also {
+                    check(it.instance == old.instance && it.revision == app.revision && it.signer == app.signer)
+                    check(it.version == app.version && it.permissions == app.permissions)
+                }
+            }
         }
     }
 
@@ -231,6 +281,10 @@ class IntegStore private constructor(context: Context) {
     }
 
     init {
+        root.listFiles()?.filter { it.name.startsWith(".rollback-") }?.forEach { pending ->
+            val id = pending.name.removePrefix(".rollback-")
+            if (packageId.matches(id)) runCatching { UpdateFiles(File(root, id)).recover() }
+        }
         root.listFiles()?.filter { it.name.startsWith(".import-") || it.name.startsWith(".removed-") }
             ?.forEach { it.deleteRecursively() }
     }
@@ -248,17 +302,15 @@ class IntegStore private constructor(context: Context) {
         return listOf(File(app.directory, "downloads/$path"), File(app.assets, "data/$path")).firstOrNull { it.isFile }
     }
 
-    private fun openRecord(record: File): MiniApp {
-        if (!record.name.startsWith(".import-")) RestoreFiles(record).recover()
-        val manifestFile = File(record, "files/manifest.json")
-        if (!manifestFile.isFile || manifestFile.length() !in 1..MANIFEST_LIMIT) {
-            throw PackageError(message(R.string.error_manifest_missing))
+    private fun openRecord(record: File, verifyingPromotion: Boolean = false): MiniApp {
+        if (!record.name.startsWith(".import-")) {
+            // Failed recovery must not expose an uncommitted candidate in the library.
+            if (!verifyingPromotion && File(root, ".rollback-${record.name}").exists()) {
+                throw PackageError(message(R.string.error_update_recovery))
+            }
+            RestoreFiles(record).recover()
         }
-        val manifest = try {
-            JSONObject(manifestFile.readText(Charsets.UTF_8))
-        } catch (_: org.json.JSONException) {
-            throw PackageError(message(R.string.error_manifest_json))
-        }
+        val manifest = readManifest(File(record, "files"))
         val format = manifest.opt("format") as? Int
         if (format != 1 && format != 2) throw PackageError(message(R.string.error_package_format))
         val id = manifest.textField("id", 80)
@@ -292,10 +344,26 @@ class IntegStore private constructor(context: Context) {
         } else true
         val instance = File(record, "instance").readText()
         if (UUID.fromString(instance).toString() != instance) throw PackageError(message(R.string.error_install_record))
+        val revision = File(record, "revision").takeIf { it.exists() }?.readText() ?: instance
+        if (UUID.fromString(revision).toString() != revision) throw PackageError(message(R.string.error_install_record))
+        val language = locale
+        fun translated(key: String, max: Int, optional: Boolean = false): String {
+            if (!manifest.has(key) && optional) return ""
+            val raw = manifest.opt(key)
+            val selected = localizedText(raw, language) ?: throw PackageError(message(R.string.error_manifest_string, key))
+            val texts = if (raw is JSONObject) raw.keys().asSequence().map { raw.getString(it) } else sequenceOf(selected)
+            for (text in texts) {
+                val line = if (key == "changelog") text.replace('\n', ' ') else text
+                JSONObject().put(key, line).textField(key, max, optional)
+            }
+            return selected.trim()
+        }
         return MiniApp(
-            format, id, manifest.textField("name", 48), manifest.textField("version", 40),
-            manifest.textField("description", 240, optional = true),
-            entry, permissions, record, instance, icon, debuggable
+            format, id, translated("name", 48), manifest.textField("version", 40),
+            translated("description", 240, optional = true),
+            entry, permissions, record, instance, icon, debuggable, revision,
+            manifest.textField("author", 100, optional = true), signingFingerprint(manifest),
+            manifest.dataVersion(), translated("changelog", 4096, optional = true)
         )
     }
 
@@ -327,12 +395,13 @@ class IntegStore private constructor(context: Context) {
                 if (target.exists()) throw PackageError(message(R.string.error_package_path_conflict))
                 target.parentFile?.mkdirs()
                 val sizeError = message(R.string.error_package_extract_mismatch)
-                val extracted = zip.getInputStream(entry).use { source ->
+                val crc = java.util.zip.CRC32()
+                val extracted = java.util.zip.CheckedInputStream(zip.getInputStream(entry), crc).use { source ->
                     target.outputStream().use { output ->
                         source.copyLimited(output, entry.size, sizeError)
                     }
                 }
-                if (extracted != entry.size) throw PackageError(sizeError)
+                if (extracted != entry.size || crc.value != entry.crc) throw PackageError(sizeError)
             }
         }
     }
@@ -461,13 +530,18 @@ class IntegStore private constructor(context: Context) {
 
     @Synchronized
     internal fun isCurrent(app: MiniApp): Boolean =
-        runCatching { File(app.directory, "instance").readText() == app.instance &&
-            !File(app.directory, ".restore-undo").exists() }.getOrDefault(false)
+        runCatching {
+            val revision = File(app.directory, "revision")
+            File(app.directory, "instance").readText() == app.instance &&
+                (if (revision.exists()) revision.readText() else app.instance) == app.revision &&
+                !File(app.directory, ".restore-undo").exists() && !File(root, ".rollback-${app.id}").exists()
+        }.getOrDefault(false)
 
     private fun readObject(path: File): JSONObject =
         try {
             AtomicFile(path).openRead().bufferedReader().use { JSONObject(it.readText()) }
-        } catch (_: FileNotFoundException) {
+        } catch (missing: FileNotFoundException) {
+            if (path.exists() || File(path.path + ".bak").exists()) throw missing
             JSONObject()
         }
 

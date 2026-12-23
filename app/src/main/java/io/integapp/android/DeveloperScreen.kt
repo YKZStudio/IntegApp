@@ -261,6 +261,7 @@ private fun DeveloperOptions(host: HostState) {
             stringResource(R.string.developer_debugger_help),
             tools.scriptDebugger
         ) { host.setDeveloperTools(host.developerTools.value.copy(scriptDebugger = it)) }
+        DebugButtonSettings(host)
     }
 }
 

@@ -306,7 +306,14 @@
     <string name="developer_borders">显示布局边界</string>
     <string name="developer_borders_help">显示 IntegApp 内的组件边界、边距和定位线。</string>
     <string name="developer_debugger">动态调试</string>
-    <string name="developer_debugger_help">在集成应用底部显示控制台，默认执行每条指令前暂停。</string>
+    <string name="developer_debugger_help">在集成应用上悬浮显示 debug 按钮。点按开合控制台，收起时可拖动。调试不可用时按钮禁用。输入 pause 可开启单步调试。</string>
+    <string name="debug_button_settings">调试按钮的位置和颜色</string>
+    <string name="debug_button_x">水平位置（距左侧 %1$d%%）</string>
+    <string name="debug_button_y">垂直位置（距顶部 %1$d%%）</string>
+    <string name="debug_button_active">可调试时的颜色</string>
+    <string name="debug_button_inactive">不可调试时的颜色</string>
+    <string name="debug_button_reset">恢复默认位置和颜色</string>
+    <string name="debug_button_apply">应用</string>
     <string name="debugger_stopped">已停止调试。</string>
     <string name="debugger_data_changed">调试期间应用数据已发生变化，脚本更改未保存。</string>
     <string name="dev_show_touches">显示触摸操作</string>
@@ -353,8 +360,9 @@
     <string name="console_idle">空闲</string>
     <string name="console_running">运行 %1$s</string>
     <string name="console_paused">已暂停 · %1$s</string>
-    <string name="console_denied">该应用包已关闭调试。</string>
-    <string name="console_help_hint">输入 help 查看命令。</string>
+    <string name="console_denied">当前应用不可调试。</string>
+    <string name="console_command">控制台命令</string>
+    <string name="console_help_hint">输入 help 查看命令，输入 pause 开启单步调试。</string>
     <string name="catalog_kicker">共享目录</string>
     <string name="catalog_subtitle">可查看 %1$d 个应用包</string>
     <string name="catalog_import_help">导入目录文件或 HTTPS 链接，即可在这里浏览共享应用。</string>

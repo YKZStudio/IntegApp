@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "com.example.garden",
+  "version": "1.0.0",
+  "name": {"default": "Pocket garden", "zh": "口袋花园", "zh-CN": "我的口袋花园"},
+  "description": {"default": "Plan a planting day and build a seed list.", "zh": "规划播种日，挑选喜欢的种子。"},
+  "changelog": {"default": "First planting season", "zh": "第一个播种季"},
+  "entry": "layout.json",
+  "permissions": []
+}

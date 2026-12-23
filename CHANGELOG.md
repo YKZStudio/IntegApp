@@ -2,6 +2,18 @@
 
 [简体中文](CHANGELOG-ZH.md)
 
+## 0.4.2 (26)
+
+- Give every host tab an accessible name and selection state. Improve label contrast on colored cards. Keep the debug button clear of bottom bars, place feedback at the available bottom edge and explain rejected edits above the keyboard.
+
+- Float the debug button and console over the full app without an idle footer. Drag to reposition or preview position and both colors in Developer settings (default: green when available, red when disabled). Scripts run continuously unless paused explicitly.
+- Format 2 now supports 87 widget types, including nested containers, conditional styling, adaptive navigation, forms, charts, drawing and offline audio/video. Try Trailbook and Quiet.
+- Review changes and author key fingerprints, update in place or explicitly downgrade, approve added permissions individually, and preserve saved data, valid grants, options and shortcuts. Migrations support rollback and restart recovery.
+- Add JSON, arrays, bounded loops and separately granted HTTPS requests. The runner and debugger share budgets and conflict checks.
+- Localize a single package. Add switches, checkboxes, radio options, dropdowns, sliders, progress bars, cards, dividers, lists, grids, dialogs, pages, bottom navigation, date/time pickers and Markdown.
+- Browse categories, filters, authors, screenshots and history; refresh catalogs, verify official signatures, review submissions locally and distribute modules. Catalog downloads require SHA-256.
+- Invalidate old editors and cached icons on update. Verify ZIP entry CRCs. Bound compiler, Gradle and test resources and default to one worker.
+
 ## 0.4.1
 
 - Keep action buttons in place by showing progress and results at the bottom of the runner.

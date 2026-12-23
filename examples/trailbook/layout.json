@@ -1,0 +1,1311 @@
+{
+  "navigation": "auto",
+  "scripts": "logic.json",
+  "onRefresh": "refresh",
+  "pages": [
+    {
+      "id": "day",
+      "label": {
+        "default": "Today",
+        "zh": "今天"
+      }
+    },
+    {
+      "id": "plan",
+      "label": {
+        "default": "Plan",
+        "zh": "计划"
+      }
+    },
+    {
+      "id": "stats",
+      "label": {
+        "default": "Stats",
+        "zh": "统计"
+      }
+    },
+    {
+      "id": "studio",
+      "label": {
+        "default": "Journal",
+        "zh": "手帐"
+      }
+    },
+    {
+      "id": "more",
+      "label": {
+        "default": "More",
+        "zh": "更多"
+      }
+    }
+  ],
+  "widgets": [
+    {
+      "type": "toolbar",
+      "widgets": [
+        {
+          "type": "text",
+          "text": {
+            "default": "Trailbook",
+            "zh": "山行手帐"
+          },
+          "style": {
+            "fontSize": 22,
+            "bold": true,
+            "weight": 3
+          }
+        },
+        {
+          "type": "iconButton",
+          "label": {
+            "default": "Refresh",
+            "zh": "刷新"
+          },
+          "action": "script.run",
+          "script": "refresh",
+          "icon": "refresh",
+          "style": {
+            "width": 48
+          }
+        }
+      ],
+      "page": "day"
+    },
+    {
+      "type": "column",
+      "widgets": [
+        {
+          "type": "text",
+          "text": "TRAIL  01     /     04.2",
+          "style": {
+            "color": "#E0F5E8",
+            "fontSize": 14,
+            "bold": true
+          }
+        },
+        {
+          "type": "text",
+          "text": {
+            "default": "Along the creek",
+            "zh": "沿溪而上"
+          },
+          "style": {
+            "color": "#FFFFFF",
+            "fontSize": 29,
+            "bold": true
+          }
+        },
+        {
+          "type": "text",
+          "text": {
+            "default": "Light pack · Forest · 7.2 km",
+            "zh": "轻装 · 林下 · 往返 7.2 km"
+          },
+          "style": {
+            "color": "#E0F5E8",
+            "fontSize": 14,
+            "bold": true
+          }
+        },
+        {
+          "type": "row",
+          "widgets": [
+            {
+              "type": "avatar",
+              "label": "Hiker",
+              "text": "山"
+            },
+            {
+              "type": "badge",
+              "label": "Trip",
+              "text": {
+                "default": "Planning",
+                "zh": "准备中"
+              }
+            }
+          ]
+        }
+      ],
+      "style": {
+        "fill": true,
+        "padding": 19,
+        "background": "#16493F",
+        "radius": 24
+      },
+      "gap": 10,
+      "page": "day"
+    },
+    {
+      "type": "row",
+      "widgets": [
+        {
+          "type": "stepper",
+          "label": {
+            "default": "Distance / km",
+            "zh": "里程 / km"
+          },
+          "id": "miles",
+          "initial": "4",
+          "max": 12
+        },
+        {
+          "type": "circularProgress",
+          "label": {
+            "default": "Goal",
+            "zh": "达成"
+          },
+          "source": "miles",
+          "max": 12
+        }
+      ],
+      "page": "day"
+    },
+    {
+      "type": "switch",
+      "label": {
+        "default": "Show itinerary",
+        "zh": "显示路书"
+      },
+      "id": "details",
+      "initial": "true",
+      "page": "day"
+    },
+    {
+      "type": "surface",
+      "widgets": [
+        {
+          "type": "heading",
+          "text": {
+            "default": "Checkpoints",
+            "zh": "途经站点"
+          }
+        },
+        {
+          "type": "listItem",
+          "label": {
+            "default": "08:30 · Creek",
+            "zh": "08:30 · 溪谷"
+          },
+          "text": {
+            "default": "Follow the boardwalk east",
+            "zh": "沿木栈道向东"
+          }
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "listItem",
+          "label": {
+            "default": "10:00 · Grove",
+            "zh": "10:00 · 竹林"
+          },
+          "text": {
+            "default": "Through the bamboo to the ridge",
+            "zh": "穿过竹林，山脊见"
+          }
+        }
+      ],
+      "style": {
+        "visibleWhen": "details"
+      },
+      "page": "day"
+    },
+    {
+      "type": "flowRow",
+      "widgets": [
+        {
+          "type": "tonalButton",
+          "label": {
+            "default": "Check in",
+            "zh": "打卡"
+          },
+          "action": "script.run",
+          "script": "refresh",
+          "icon": "check"
+        },
+        {
+          "type": "outlinedButton",
+          "label": {
+            "default": "Plan route",
+            "zh": "安排路线"
+          },
+          "action": "page.open",
+          "target": "plan"
+        }
+      ],
+      "page": "day"
+    },
+    {
+      "type": "banner",
+      "label": {
+        "default": "Pull to refresh",
+        "zh": "下拉刷新"
+      },
+      "text": {
+        "default": "Check-ins reset when reopened.",
+        "zh": "打卡次数仅计算本次打开。"
+      },
+      "script": "refresh",
+      "page": "day"
+    },
+    {
+      "type": "input",
+      "label": {
+        "default": "Check-ins",
+        "zh": "打卡次数"
+      },
+      "id": "visits",
+      "initial": "0",
+      "readOnly": true,
+      "page": "day"
+    },
+    {
+      "type": "spacer",
+      "size": 64,
+      "page": "day"
+    },
+    {
+      "type": "extendedFab",
+      "label": {
+        "default": "Save entry",
+        "zh": "存手帐"
+      },
+      "action": "script.run",
+      "script": "save",
+      "icon": "edit",
+      "page": "day"
+    },
+    {
+      "type": "topAppBar",
+      "label": {
+        "default": "Route planner",
+        "zh": "路线计划"
+      },
+      "text": "02 / 05",
+      "page": "plan"
+    },
+    {
+      "type": "search",
+      "label": {
+        "default": "Find a stop",
+        "zh": "搜索站点"
+      },
+      "id": "searchText",
+      "onChange": "search",
+      "page": "plan"
+    },
+    {
+      "type": "autoComplete",
+      "label": {
+        "default": "Destination",
+        "zh": "目的地"
+      },
+      "id": "stop",
+      "options": [
+        {
+          "label": {
+            "default": "Creek",
+            "zh": "溪谷"
+          },
+          "value": "Creek"
+        },
+        {
+          "label": {
+            "default": "Grove",
+            "zh": "竹林"
+          },
+          "value": "Grove"
+        },
+        {
+          "label": {
+            "default": "Ridge",
+            "zh": "山脊"
+          },
+          "value": "Ridge"
+        }
+      ],
+      "page": "plan"
+    },
+    {
+      "type": "segmented",
+      "label": {
+        "default": "Weather",
+        "zh": "天气"
+      },
+      "id": "weather",
+      "options": [
+        {
+          "label": {
+            "default": "Sun",
+            "zh": "晴"
+          },
+          "value": "Sun"
+        },
+        {
+          "label": {
+            "default": "Fog",
+            "zh": "雾"
+          },
+          "value": "Fog"
+        },
+        {
+          "label": {
+            "default": "Rain",
+            "zh": "雨"
+          },
+          "value": "Rain"
+        }
+      ],
+      "page": "plan"
+    },
+    {
+      "type": "chips",
+      "label": {
+        "default": "Route",
+        "zh": "路线"
+      },
+      "id": "trail",
+      "options": [
+        {
+          "label": {
+            "default": "Creek",
+            "zh": "溪谷"
+          },
+          "value": "Creek"
+        },
+        {
+          "label": {
+            "default": "Grove",
+            "zh": "竹林"
+          },
+          "value": "Grove"
+        },
+        {
+          "label": {
+            "default": "Ridge",
+            "zh": "山脊"
+          },
+          "value": "Ridge"
+        }
+      ],
+      "page": "plan"
+    },
+    {
+      "type": "multiChoice",
+      "label": {
+        "default": "Gear",
+        "zh": "装备"
+      },
+      "id": "bag",
+      "options": [
+        {
+          "label": {
+            "default": "Water",
+            "zh": "饮水"
+          },
+          "value": "Water"
+        },
+        {
+          "label": {
+            "default": "Coat",
+            "zh": "外套"
+          },
+          "value": "Coat"
+        },
+        {
+          "label": {
+            "default": "Light",
+            "zh": "头灯"
+          },
+          "value": "Light"
+        }
+      ],
+      "initial": "[\"Water\",\"Coat\"]",
+      "page": "plan"
+    },
+    {
+      "type": "row",
+      "widgets": [
+        {
+          "type": "date",
+          "label": {
+            "default": "Day",
+            "zh": "出发日期"
+          },
+          "id": "date"
+        },
+        {
+          "type": "time",
+          "label": {
+            "default": "Meet",
+            "zh": "集合"
+          },
+          "id": "time"
+        }
+      ],
+      "page": "plan"
+    },
+    {
+      "type": "rangeSlider",
+      "label": {
+        "default": "Altitude / m",
+        "zh": "海拔范围 / m"
+      },
+      "id": "range",
+      "min": 100,
+      "max": 1300,
+      "initial": "240,880",
+      "page": "plan"
+    },
+    {
+      "type": "slider",
+      "label": {
+        "default": "Energy",
+        "zh": "体力预算"
+      },
+      "id": "effort",
+      "initial": "72",
+      "page": "plan"
+    },
+    {
+      "type": "progress",
+      "label": {
+        "default": "Energy budget",
+        "zh": "预算进度"
+      },
+      "source": "effort",
+      "page": "plan"
+    },
+    {
+      "type": "bottomSheet",
+      "label": {
+        "default": "Backup schedule",
+        "zh": "选择备选时间"
+      },
+      "widgets": [
+        {
+          "type": "calendar",
+          "label": {
+            "default": "Backup day",
+            "zh": "备选日期"
+          },
+          "id": "calendar"
+        },
+        {
+          "type": "timePicker",
+          "label": {
+            "default": "Return",
+            "zh": "返程"
+          },
+          "id": "backupTime"
+        }
+      ],
+      "page": "plan"
+    },
+    {
+      "type": "dialogPanel",
+      "label": {
+        "default": "Group settings",
+        "zh": "同行设置"
+      },
+      "widgets": [
+        {
+          "type": "numberPicker",
+          "label": {
+            "default": "Group size",
+            "zh": "同行人数"
+          },
+          "id": "people",
+          "min": 1,
+          "max": 10
+        },
+        {
+          "type": "radio",
+          "label": {
+            "default": "Pace",
+            "zh": "节奏"
+          },
+          "id": "pace",
+          "options": [
+            {
+              "label": {
+                "default": "Slow",
+                "zh": "慢走"
+              },
+              "value": "Slow"
+            },
+            {
+              "label": {
+                "default": "Brisk",
+                "zh": "快走"
+              },
+              "value": "Brisk"
+            }
+          ]
+        }
+      ],
+      "page": "plan"
+    },
+    {
+      "type": "checkbox",
+      "label": {
+        "default": "Route checked",
+        "zh": "已确认路线"
+      },
+      "id": "checked",
+      "page": "plan"
+    },
+    {
+      "type": "elevatedButton",
+      "label": {
+        "default": "Confirm plan",
+        "zh": "完成计划"
+      },
+      "action": "script.run",
+      "script": "ready",
+      "style": {
+        "enabledWhen": "checked",
+        "fill": true
+      },
+      "page": "plan"
+    },
+    {
+      "type": "fab",
+      "label": {
+        "default": "View stats",
+        "zh": "进入统计"
+      },
+      "icon": "next",
+      "action": "page.open",
+      "target": "stats",
+      "page": "plan"
+    },
+    {
+      "type": "spacer",
+      "size": 64,
+      "page": "plan"
+    },
+    {
+      "type": "heading",
+      "text": {
+        "default": "On the trail",
+        "zh": "山径数据"
+      },
+      "page": "stats"
+    },
+    {
+      "type": "tabs",
+      "label": {
+        "default": "Chart",
+        "zh": "图形"
+      },
+      "id": "series",
+      "options": [
+        {
+          "label": {
+            "default": "Line",
+            "zh": "折线"
+          },
+          "value": "Line"
+        },
+        {
+          "label": {
+            "default": "Bars",
+            "zh": "柱形"
+          },
+          "value": "Bars"
+        },
+        {
+          "label": {
+            "default": "Pie",
+            "zh": "占比"
+          },
+          "value": "Pie"
+        }
+      ],
+      "page": "stats"
+    },
+    {
+      "type": "lineChart",
+      "label": {
+        "default": "Section distances / km",
+        "zh": "每段里程 / km"
+      },
+      "source": "numbers",
+      "style": {
+        "visibleWhen": "series",
+        "equals": "Line"
+      },
+      "page": "stats"
+    },
+    {
+      "type": "barChart",
+      "label": {
+        "default": "Section distances / km",
+        "zh": "每段里程 / km"
+      },
+      "source": "numbers",
+      "style": {
+        "visibleWhen": "series",
+        "equals": "Bars"
+      },
+      "page": "stats"
+    },
+    {
+      "type": "pieChart",
+      "label": {
+        "default": "Section distances / km",
+        "zh": "每段里程 / km"
+      },
+      "source": "numbers",
+      "style": {
+        "visibleWhen": "series",
+        "equals": "Pie"
+      },
+      "page": "stats"
+    },
+    {
+      "type": "input",
+      "label": {
+        "default": "Edit these numbers",
+        "zh": "改数值试试"
+      },
+      "id": "numbers",
+      "lines": 3,
+      "initial": {
+        "default": "Creek:2.4\nGrove:3.1\nRidge:1.7",
+        "zh": "溪谷:2.4\n竹林:3.1\n山脊:1.7"
+      },
+      "page": "stats"
+    },
+    {
+      "type": "table",
+      "label": {
+        "default": "Route table",
+        "zh": "行程表"
+      },
+      "text": {
+        "default": "Section|km|Gain\nCreek|2.4|90\nGrove|3.1|180\nRidge|1.7|240",
+        "zh": "路段|里程|爬升\n溪谷|2.4|90\n竹林|3.1|180\n山脊|1.7|240"
+      },
+      "page": "stats"
+    },
+    {
+      "type": "gridLayout",
+      "widgets": [
+        {
+          "type": "digitalClock",
+          "label": {
+            "default": "Local time",
+            "zh": "本地时间"
+          }
+        },
+        {
+          "type": "analogClock",
+          "label": {
+            "default": "Dial",
+            "zh": "表盘"
+          }
+        }
+      ],
+      "columns": 2,
+      "page": "stats"
+    },
+    {
+      "type": "chronometer",
+      "label": {
+        "default": "Lap timer",
+        "zh": "分段计时"
+      },
+      "page": "stats"
+    },
+    {
+      "type": "expandable",
+      "label": {
+        "default": "Rate the trail",
+        "zh": "记录本次难度"
+      },
+      "widgets": [
+        {
+          "type": "seekBar",
+          "label": {
+            "default": "Load",
+            "zh": "负重"
+          },
+          "id": "load"
+        },
+        {
+          "type": "rating",
+          "label": {
+            "default": "Difficulty",
+            "zh": "难度"
+          },
+          "id": "score",
+          "initial": "3"
+        },
+        {
+          "type": "datePicker",
+          "label": {
+            "default": "Record date",
+            "zh": "记录日期"
+          },
+          "id": "recordDay"
+        }
+      ],
+      "page": "stats"
+    },
+    {
+      "type": "input",
+      "label": {
+        "default": "Field notes",
+        "zh": "路上见闻"
+      },
+      "id": "note",
+      "lines": 3,
+      "initial": {
+        "default": "## In the woods\n- Clear water",
+        "zh": "## 林下的风\n- 溪水很清"
+      },
+      "storageKey": "journal",
+      "placeholder": {
+        "default": "Capture the moment",
+        "zh": "记录一刻"
+      },
+      "supportingText": {
+        "default": "Save to keep it for next time",
+        "zh": "保存后下次自动读入"
+      },
+      "filled": true,
+      "page": "studio"
+    },
+    {
+      "type": "markdown",
+      "source": "note",
+      "page": "studio"
+    },
+    {
+      "type": "row",
+      "widgets": [
+        {
+          "type": "button",
+          "label": {
+            "default": "Save",
+            "zh": "保存"
+          },
+          "action": "script.run",
+          "script": "save"
+        },
+        {
+          "type": "textButton",
+          "label": {
+            "default": "Reload",
+            "zh": "重新读取"
+          },
+          "action": "storage.load",
+          "target": "note"
+        }
+      ],
+      "page": "studio"
+    },
+    {
+      "type": "dialog",
+      "label": {
+        "default": "Clear draft",
+        "zh": "清空草稿"
+      },
+      "text": {
+        "default": "Your last save stays intact until you save again.",
+        "zh": "已保存的内容保留，直至再次保存。"
+      },
+      "script": "clear",
+      "page": "studio"
+    },
+    {
+      "type": "drawingPad",
+      "label": {
+        "default": "Sketch a marker",
+        "zh": "绘制路标"
+      },
+      "page": "studio"
+    },
+    {
+      "type": "colorPicker",
+      "label": {
+        "default": "Tag color",
+        "zh": "标签色值"
+      },
+      "id": "tagColor",
+      "initial": "#24855F",
+      "page": "studio"
+    },
+    {
+      "type": "text",
+      "source": "tagColor",
+      "page": "studio"
+    },
+    {
+      "type": "audio",
+      "label": {
+        "default": "Trail chime",
+        "zh": "出发铃声"
+      },
+      "path": "chime.wav",
+      "page": "studio"
+    },
+    {
+      "type": "video",
+      "label": {
+        "default": "Sunrise",
+        "zh": "山间日出"
+      },
+      "path": "sunrise.mp4",
+      "page": "studio"
+    },
+    {
+      "type": "htmlText",
+      "label": {
+        "default": "Tip",
+        "zh": "提醒"
+      },
+      "text": {
+        "default": "<b>Offline</b> · Media comes from this package.",
+        "zh": "<b>离线体验</b> · 音视频来自应用包。"
+      },
+      "page": "studio"
+    },
+    {
+      "type": "stack",
+      "widgets": [
+        {
+          "type": "image",
+          "label": {
+            "default": "Sunrise",
+            "zh": "山间日出"
+          },
+          "path": "cover.png"
+        },
+        {
+          "type": "icon",
+          "label": {
+            "default": "Favorite",
+            "zh": "收藏"
+          },
+          "text": "star",
+          "style": {
+            "align": "end",
+            "padding": 10,
+            "radius": 20,
+            "background": "#FFFBEA"
+          }
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "marquee",
+      "label": {
+        "default": "Notice",
+        "zh": "公告"
+      },
+      "text": {
+        "default": "Pack everything out and leave the forest quiet.",
+        "zh": "带走所有垃圾，保持安静，把山林还给鸟兽。"
+      },
+      "page": "more"
+    },
+    {
+      "type": "pager",
+      "widgets": [
+        {
+          "type": "column",
+          "widgets": [
+            {
+              "type": "text",
+              "text": "Creek",
+              "style": {
+                "color": "#FFFFFF",
+                "fontSize": 29,
+                "bold": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "1 / 3",
+              "style": {
+                "color": "#E0F5E8",
+                "fontSize": 14,
+                "bold": true
+              }
+            }
+          ],
+          "style": {
+            "background": "#00556A",
+            "radius": 16,
+            "padding": 16,
+            "fill": true
+          }
+        },
+        {
+          "type": "column",
+          "widgets": [
+            {
+              "type": "text",
+              "text": "Grove",
+              "style": {
+                "color": "#FFFFFF",
+                "fontSize": 29,
+                "bold": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "2 / 3",
+              "style": {
+                "color": "#E0F5E8",
+                "fontSize": 14,
+                "bold": true
+              }
+            }
+          ],
+          "style": {
+            "background": "#21523D",
+            "radius": 16,
+            "padding": 16,
+            "fill": true
+          }
+        },
+        {
+          "type": "column",
+          "widgets": [
+            {
+              "type": "text",
+              "text": "Ridge",
+              "style": {
+                "color": "#FFFFFF",
+                "fontSize": 29,
+                "bold": true
+              }
+            },
+            {
+              "type": "text",
+              "text": "3 / 3",
+              "style": {
+                "color": "#E0F5E8",
+                "fontSize": 14,
+                "bold": true
+              }
+            }
+          ],
+          "style": {
+            "background": "#704535",
+            "radius": 16,
+            "padding": 16,
+            "fill": true
+          }
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "carousel",
+      "label": {
+        "default": "Highlights",
+        "zh": "沿途"
+      },
+      "text": {
+        "default": "Creek\nBamboo\nSunset",
+        "zh": "溪水\n竹叶\n落日"
+      },
+      "page": "more"
+    },
+    {
+      "type": "horizontalScroll",
+      "widgets": [
+        {
+          "type": "assistChip",
+          "label": "Creek",
+          "script": "refresh"
+        },
+        {
+          "type": "assistChip",
+          "label": "Grove",
+          "script": "refresh"
+        },
+        {
+          "type": "assistChip",
+          "label": "Ridge",
+          "script": "refresh"
+        },
+        {
+          "type": "assistChip",
+          "label": "Lake",
+          "script": "refresh"
+        },
+        {
+          "type": "assistChip",
+          "label": "Rain",
+          "script": "refresh"
+        },
+        {
+          "type": "assistChip",
+          "label": "Forest",
+          "script": "refresh"
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "toggleButton",
+      "label": {
+        "default": "Show loading example",
+        "zh": "演示加载状态"
+      },
+      "id": "busyDemo",
+      "page": "more"
+    },
+    {
+      "type": "column",
+      "widgets": [
+        {
+          "type": "loading",
+          "label": "Loading"
+        },
+        {
+          "type": "skeleton",
+          "label": "Preview"
+        }
+      ],
+      "style": {
+        "visibleWhen": "busyDemo"
+      },
+      "page": "more"
+    },
+    {
+      "type": "row",
+      "widgets": [
+        {
+          "type": "toast",
+          "label": "Toast",
+          "text": "Trailbook"
+        },
+        {
+          "type": "verticalDivider"
+        },
+        {
+          "type": "snackbar",
+          "label": "Snackbar",
+          "text": "IntegApp 0.4.2"
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "tooltip",
+      "label": {
+        "default": "Hints",
+        "zh": "操作提示"
+      },
+      "text": {
+        "default": "Swipe the cards to switch pages.",
+        "zh": "左右滑动卡片可切页。"
+      },
+      "page": "more"
+    },
+    {
+      "type": "selectableText",
+      "label": {
+        "default": "Selectable text",
+        "zh": "可选文字"
+      },
+      "text": "Trailbook · 0.4.2",
+      "page": "more"
+    },
+    {
+      "type": "spinner",
+      "label": {
+        "default": "From",
+        "zh": "起点"
+      },
+      "id": "spin",
+      "options": [
+        {
+          "label": {
+            "default": "Creek",
+            "zh": "溪谷"
+          },
+          "value": "Creek"
+        },
+        {
+          "label": {
+            "default": "Grove",
+            "zh": "竹林"
+          },
+          "value": "Grove"
+        },
+        {
+          "label": {
+            "default": "Ridge",
+            "zh": "山脊"
+          },
+          "value": "Ridge"
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "popupMenu",
+      "label": {
+        "default": "To",
+        "zh": "终点"
+      },
+      "id": "menu",
+      "options": [
+        {
+          "label": {
+            "default": "Creek",
+            "zh": "溪谷"
+          },
+          "value": "Creek"
+        },
+        {
+          "label": {
+            "default": "Grove",
+            "zh": "竹林"
+          },
+          "value": "Grove"
+        },
+        {
+          "label": {
+            "default": "Ridge",
+            "zh": "山脊"
+          },
+          "value": "Ridge"
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "dropdown",
+      "label": {
+        "default": "Turn back at",
+        "zh": "折返点"
+      },
+      "id": "way",
+      "options": [
+        {
+          "label": {
+            "default": "Creek",
+            "zh": "溪谷"
+          },
+          "value": "Creek"
+        },
+        {
+          "label": {
+            "default": "Grove",
+            "zh": "竹林"
+          },
+          "value": "Grove"
+        },
+        {
+          "label": {
+            "default": "Ridge",
+            "zh": "山脊"
+          },
+          "value": "Ridge"
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "input",
+      "label": {
+        "default": "One stop per line",
+        "zh": "一行一站"
+      },
+      "id": "items",
+      "lines": 3,
+      "initial": "Creek\nGrove\nRidge",
+      "page": "more"
+    },
+    {
+      "type": "input",
+      "label": {
+        "default": "Selection",
+        "zh": "所选"
+      },
+      "id": "pick",
+      "onSubmit": "ready",
+      "page": "more"
+    },
+    {
+      "type": "list",
+      "label": {
+        "default": "List",
+        "zh": "列表"
+      },
+      "source": "items",
+      "target": "pick",
+      "page": "more"
+    },
+    {
+      "type": "grid",
+      "label": {
+        "default": "Grid",
+        "zh": "网格"
+      },
+      "source": "items",
+      "target": "pick",
+      "page": "more"
+    },
+    {
+      "type": "card",
+      "label": {
+        "default": "Tap to return",
+        "zh": "点图返回"
+      },
+      "widgets": [
+        {
+          "type": "imageButton",
+          "label": {
+            "default": "Back to today",
+            "zh": "回到今天"
+          },
+          "path": "cover.png",
+          "action": "page.open",
+          "target": "day"
+        }
+      ],
+      "page": "more"
+    },
+    {
+      "type": "bottomBar",
+      "widgets": [
+        {
+          "type": "textButton",
+          "label": {
+            "default": "Start",
+            "zh": "首页"
+          },
+          "icon": "home",
+          "action": "page.open",
+          "target": "day"
+        },
+        {
+          "type": "iconButton",
+          "label": {
+            "default": "Save",
+            "zh": "保存"
+          },
+          "action": "script.run",
+          "script": "save",
+          "icon": "check",
+          "style": {
+            "width": 48
+          }
+        }
+      ],
+      "page": "more"
+    }
+  ]
+}

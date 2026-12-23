@@ -25,15 +25,37 @@ internal data class InstallPlan(
     val app: MiniApp,
     val license: String?,
     val options: List<InstallOption>,
-    val resources: List<InstallResource>
+    val resources: List<InstallResource>,
+    val migrations: List<Migration> = emptyList(),
+    val update: AppUpdate? = null
 ) {
+    val addedPermissions get() = app.permissions - update?.previous?.permissions.orEmpty()
+    val needsTrust get() = update != null && update.previous.signer == null
+    val downgrade get() = update != null && (update.order < 0 || app.dataVersion < update.previous.dataVersion)
+
+    fun accepts(consent: InstallConsent): Boolean = addedPermissions.containsAll(consent.grants) &&
+        (!downgrade || consent.allowDowngrade) && (!needsTrust || consent.trustReplacement)
+
     fun selectedResources(selection: Set<String>) = resources.filter { it.option == null || it.option in selection }
 }
 
 internal val localKey = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 
+internal fun readManifest(assets: File): JSONObject {
+    val file = File(assets, "manifest.json")
+    if (!file.isFile || file.length() !in 1..MANIFEST_LIMIT) throw PackageError(message(R.string.error_manifest_missing))
+    return try {
+        val text = file.readBytes().decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
+        readBoundedJson(text) as? JSONObject ?: throw PackageError(message(R.string.error_manifest_json))
+    } catch (_: org.json.JSONException) {
+        throw PackageError(message(R.string.error_manifest_json))
+    } catch (_: java.nio.charset.CharacterCodingException) {
+        throw PackageError(message(R.string.error_manifest_json))
+    }
+}
+
 internal fun readInstallPlan(app: MiniApp): InstallPlan {
-    val manifest = JSONObject(File(app.assets, "manifest.json").readText())
+    val manifest = readManifest(app.assets)
     val license = manifest.optJSONObject("license")?.let { item ->
         val title = item.textField("title", 100)
         val path = item.textField("file", 200)
@@ -80,7 +102,8 @@ internal fun readInstallPlan(app: MiniApp): InstallPlan {
     if (resources.sumOf { it.bytes } > DOWNLOAD_LIMIT) {
         throw PackageError(message(R.string.error_download_total, sizeLabel(DOWNLOAD_LIMIT)))
     }
-    return InstallPlan(app, license, options, resources)
+    verifyPackageSignature(app, manifest)
+    return InstallPlan(app, license, options, resources, readMigrations(manifest))
 }
 
 internal fun sizeLabel(bytes: Long): String {

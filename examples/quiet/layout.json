@@ -1,0 +1,43 @@
+{
+  "widgets": [
+    {
+      "type": "heading",
+      "text": {
+        "default": "Quiet",
+        "zh": "静读"
+      }
+    },
+    {
+      "type": "markdown",
+      "text": {
+        "default": "**Debugging disabled**\nWith dynamic debugging on, the floating debug button stays inactive (red by default).",
+        "zh": "**已禁用调试**\n打开动态调试后，悬浮 debug 按钮（默认红色）不会响应点击或拖动。"
+      }
+    },
+    {
+      "type": "switch",
+      "label": {
+        "default": "Show excerpt",
+        "zh": "显示摘录"
+      },
+      "id": "show",
+      "initial": "true"
+    },
+    {
+      "type": "text",
+      "text": {
+        "default": "Light spills between the trees.",
+        "zh": "山风路过，林间有光。"
+      },
+      "style": {
+        "visibleWhen": "show",
+        "fontSize": 20,
+        "padding": 16,
+        "fill": true,
+        "background": "#154734",
+        "color": "#FFFFFF",
+        "radius": 16
+      }
+    }
+  ]
+}

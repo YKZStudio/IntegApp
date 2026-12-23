@@ -89,6 +89,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -283,6 +286,11 @@ private fun NavigationCapsule(
     }
 }
 
+internal fun SemanticsPropertyReceiver.navigationDestination(label: String, isSelected: Boolean) {
+    contentDescription = label
+    selected = isSelected
+}
+
 /**
  * One dock destination. The selection used to swap colour, padding and label in a
  * single frame, which read as a jump: the capsule re-centred and the labels snapped.
@@ -310,6 +318,7 @@ private fun NavigationPill(selected: Boolean, icon: ImageVector, label: String, 
     )
     Surface(
         onClick = onClick,
+        modifier = Modifier.semantics { navigationDestination(label, selected) },
         shape = RoundedCornerShape(23.dp),
         color = container,
         contentColor = content
@@ -326,7 +335,7 @@ private fun NavigationPill(selected: Boolean, icon: ImageVector, label: String, 
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(8.dp))
-                    Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                    Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 }
             }
         }
@@ -552,6 +561,18 @@ private fun AppDetails(
             KeyValueRow(stringResource(R.string.app_id), app.id)
             Hairline()
             KeyValueRow(stringResource(R.string.app_version_label), app.version)
+            if (app.author.isNotEmpty()) {
+                Hairline()
+                KeyValueRow(stringResource(R.string.install_author), app.author)
+            }
+            Hairline()
+            Text(app.signer?.let { stringResource(R.string.install_signed, it) }
+                ?: stringResource(R.string.install_unsigned), style = MaterialTheme.typography.bodySmall)
+            if (app.changelog.isNotBlank()) {
+                Hairline()
+                Text(stringResource(R.string.install_changes), style = MaterialTheme.typography.titleSmall)
+                Text(app.changelog, style = MaterialTheme.typography.bodySmall)
+            }
             Hairline()
             KeyValueRow(stringResource(R.string.app_package_format), app.format.toString())
             Hairline()
@@ -574,7 +595,7 @@ private fun AppDetails(
 @Composable
 internal fun AppMark(app: MiniApp, size: Int) {
     val colors = MaterialTheme.colorScheme
-    val icon = remember(app.instance) { app.iconFile?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
+    val icon = remember(app.revision) { app.iconFile?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
     val shape = RoundedCornerShape((size * 0.34).dp)
     if (icon != null) {
         Image(icon, contentDescription = null, modifier = Modifier.size(size.dp).clip(shape))

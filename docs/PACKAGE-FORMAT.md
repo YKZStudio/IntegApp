@@ -2,6 +2,8 @@
 
 [简体中文](PACKAGE-FORMAT-ZH.md)
 
+**0.4.2 extensions (still format 2):** [Updates, signatures and migrations](UPDATES.md) · [Localization, widgets and pages](WIDGETS.md) · [JSON, arrays, loops and HTTPS](SCRIPTS.md) · [Catalogs and modules](CATALOG.md). The compatible base format follows.
+
 An `.integapp` package is a ZIP archive with a root `manifest.json`, a JSON layout, and an optional PNG icon. Convert older HTML entry points to a format 2 layout.
 
 ```json
@@ -111,4 +113,4 @@ Add `"scripts": "logic.json"` to the layout root. A button can reference a scrip
 
 The text, math and four additional conditions require IntegApp 0.4+, still using format 2. `skip` must be a positive integer no greater than the number of remaining instructions. Inputs and text literals are limited to 8,192 UTF-16 units. Generated text is truncated without splitting a surrogate pair. Numeric operands are plain decimal strings (optional sign, ASCII digits, decimal point, no exponent), with up to 128 characters after stripping spaces, tabs and line breaks. Results are limited to 128 characters; division rounds half-up to 12 decimal places. Invalid numbers, division by zero or overflow abort the script without committing changes. See the [Counter example](../examples/starters/en/counter/logic.json) for a runnable example.
 
-Use a string or a field reference such as `{"field":"note"}` for `value` and `other`. A layout can declare up to 48 scripts, each with up to 64 steps. Scripts and storage buttons share the app's private key-value store, which allows up to 512 entries and 4 MiB. Script writes commit when the script completes successfully. See the [debugging guide](DEBUGGING.md#app-debugging-policy) for the manifest's `debuggable` field.
+Use a string, a language map or a field reference such as `{"field":"note"}` for `value` and `other`. A layout can declare up to 48 scripts, each with up to 64 source steps. See the [0.4.2 script reference](SCRIPTS.md) for extra operations and execution limits. Oversized JSON and HTTPS results fail rather than truncate. Scripts and storage buttons share the app's private key-value store, which allows up to 512 entries and 4 MiB. Script writes commit when the script completes successfully. See the [debugging guide](DEBUGGING.md#app-debugging-policy) for the manifest's `debuggable` field.

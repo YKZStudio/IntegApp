@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "id": "com.example.quiet",
+  "name": {
+    "default": "Quiet · Debug off",
+    "zh": "静读 · 禁用调试"
+  },
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "debuggable": false,
+  "permissions": []
+}

@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "id": "com.example.trailbook",
+  "name": {
+    "default": "Trailbook",
+    "zh": "山行手帐"
+  },
+  "version": "1.0.0",
+  "entry": "layout.json",
+  "debuggable": true,
+  "permissions": []
+}

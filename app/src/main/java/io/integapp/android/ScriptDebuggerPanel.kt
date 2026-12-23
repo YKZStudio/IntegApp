@@ -1,12 +1,14 @@
 package io.integapp.android
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -16,13 +18,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,11 +32,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -51,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -69,34 +69,18 @@ private val consoleStyle = TextStyle(
 
 private data class TerminalLine(val text: String, val color: Color = ConsoleWhite, val command: Boolean = false)
 
-/**
- * Console for integrated apps.
- *
- * The pane is mounted by the runner as a *weighted* column child, so it always keeps a
- * measurable height no matter how tall the integrated app layout is. It used to be an
- * unweighted `fillMaxHeight` sibling, which collapsed to nothing whenever the host
- * column was measured with fixed height constraints - that is why enabling interactive
- * debugging produced no visible console.
- */
+/** Keep terminal state in memory while collapsed, never in saved instance state. */
 @Composable
 internal fun ScriptDebuggerPanel(
-    allowed: Boolean,
     state: DebuggerState,
     lan: LanDebugState,
     expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
     execute: (String) -> String,
     modifier: Modifier = Modifier
 ) {
-    val denied = stringResource(R.string.console_denied)
     val hint = stringResource(R.string.console_help_hint)
     val lanFailed = (lan as? LanDebugState.Failed)?.reason?.resolve()
-    var entries by remember(allowed) {
-        mutableStateOf(
-            if (allowed) listOf(TerminalLine("IntegApp console · $hint", ConsoleCyan))
-            else listOf(TerminalLine(denied, ConsoleWarning))
-        )
-    }
+    var entries by remember { mutableStateOf(listOf(TerminalLine("IntegApp console · $hint", ConsoleCyan))) }
     var history by remember { mutableStateOf(emptyList<String>()) }
     var historyIndex by remember { mutableStateOf(0) }
     var input by remember { mutableStateOf("") }
@@ -108,11 +92,11 @@ internal fun ScriptDebuggerPanel(
         history = (history + command).takeLast(40)
         historyIndex = history.size
         input = ""
-        if (allowed && command.equals("clear", ignoreCase = true)) {
+        if (command.equals("clear", ignoreCase = true)) {
             entries = emptyList()
             return
         }
-        val reply = if (allowed) execute(command) else denied
+        val reply = execute(command)
         add(TerminalLine("> $command", ConsoleCyan, true))
         if (reply.isNotBlank()) {
             add(
@@ -125,13 +109,13 @@ internal fun ScriptDebuggerPanel(
         }
     }
     val pause = state.pause
-    LaunchedEffect(expanded, pause?.script, pause?.line) {
-        if (allowed && expanded && pause != null) {
-            add(TerminalLine("Paused · ${pause.script}:${pause.line}/${pause.totalLines}  ${pause.instruction.op.wire}", ConsoleGreen))
+    // Record a pause once, including one reached while the panel is closed.
+    LaunchedEffect(pause?.script, pause?.line, pause?.loop) {
+        if (pause != null) {
+            add(TerminalLine("Paused · ${pause.script}:${pause.line}/${pause.totalLines}  ${pause.operation}", ConsoleGreen))
         }
     }
-    LaunchedEffect(lan, allowed) {
-        if (!allowed) return@LaunchedEffect
+    LaunchedEffect(lan) {
         when (lan) {
             is LanDebugState.Ready -> add(
                 TerminalLine("LAN ${lan.address}:${lan.port}\nToken: ${lan.token}\nTLS fingerprint: ${lan.fingerprint}", ConsoleGreen)
@@ -144,55 +128,39 @@ internal fun ScriptDebuggerPanel(
         if (expanded && entries.isNotEmpty()) scroll.scrollToItem(entries.lastIndex)
     }
 
-    val colors = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth()) {
-        Surface(
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (expanded) 0.dp else 20.dp, bottomEnd = if (expanded) 0.dp else 20.dp),
-            color = colors.surfaceContainerHigh,
-            contentColor = colors.onSurface
+    if (!expanded) return
+    val status = consoleStatus(state)
+    // Keep touches in blank console areas from falling through to the app below.
+    Column(modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
+        // The unweighted command bar gets measured first, even with a landscape IME.
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                .background(ConsoleSurface)
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Kicker(stringResource(R.string.console_name), Modifier.weight(1f))
-                MetaChip(
-                    consoleStatus(state, allowed),
-                    container = when {
-                        !allowed -> colors.errorContainer
-                        pause != null -> colors.tertiaryContainer
-                        else -> colors.surfaceVariant
-                    },
-                    content = when {
-                        !allowed -> colors.onErrorContainer
-                        pause != null -> colors.onTertiaryContainer
-                        else -> colors.onSurfaceVariant
-                    }
+            val compact = maxHeight < 80.dp
+            Column(Modifier.fillMaxSize()) {
+                if (!compact) Text(
+                    "${stringResource(R.string.console_name)} · $status",
+                    modifier = Modifier.fillMaxWidth().background(ConsoleInput).padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = if (pause == null) ConsoleWhite else ConsoleGreen,
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                IconButton(onClick = { onExpandedChange(!expanded) }) {
-                    Icon(
-                        if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                        contentDescription = stringResource(if (expanded) R.string.console_hide else R.string.console_show),
-                        modifier = Modifier.size(20.dp)
-                    )
+                SelectionContainer(Modifier.fillMaxWidth().weight(1f)) {
+                    LazyColumn(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (compact) 0.dp else 6.dp),
+                        state = scroll
+                    ) {
+                        items(entries) { line ->
+                            if (line.command) BasicText(highlight(line.text), style = consoleStyle)
+                            else BasicText(line.text, style = consoleStyle.copy(color = line.color))
+                        }
+                    }
                 }
             }
         }
-        if (!expanded) return@Column
-        Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)).background(ConsoleSurface)) {
-            SelectionContainer(Modifier.fillMaxWidth().weight(1f)) {
-                LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), state = scroll) {
-                    items(entries) { line ->
-                        if (line.command) BasicText(highlight(line.text), style = consoleStyle)
-                        else BasicText(line.text, style = consoleStyle.copy(color = line.color))
-                    }
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().background(ConsoleInput).padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Box(Modifier.fillMaxWidth().background(ConsoleInput).padding(start = 12.dp)) {
+            val commandLabel = stringResource(R.string.console_command)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("> ", style = consoleStyle.copy(color = ConsoleGreen))
                 BasicTextField(
                     value = input,
@@ -203,7 +171,12 @@ internal fun ScriptDebuggerPanel(
                     visualTransformation = VisualTransformation { TransformedText(highlight(it.text), OffsetMapping.Identity) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { submit() }),
-                    modifier = Modifier.weight(1f).onPreviewKeyEvent {
+                    decorationBox = { field ->
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 8.dp), contentAlignment = Alignment.CenterStart) {
+                            field()
+                        }
+                    },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = commandLabel }.onPreviewKeyEvent {
                         if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (it.key) {
                             Key.Enter, Key.NumPadEnter -> { submit(); true }
@@ -224,8 +197,7 @@ internal fun ScriptDebuggerPanel(
 }
 
 @Composable
-private fun consoleStatus(state: DebuggerState, allowed: Boolean): String = when {
-    !allowed -> stringResource(R.string.app_debuggable_denied)
+internal fun consoleStatus(state: DebuggerState): String = when {
     state.pause != null -> stringResource(R.string.console_paused, state.pause.script)
     state.script != null -> stringResource(R.string.console_running, state.script ?: "")
     else -> stringResource(R.string.console_idle)
